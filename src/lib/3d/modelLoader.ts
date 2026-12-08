@@ -7,13 +7,34 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { ArtManifest, ModelSpec } from '../manifest/types';
 import { buildNormalizedModelHierarchy } from './modelNormalization';
 
+export interface ModelLoadInfo {
+	url: string;
+	status: 'loading' | 'loaded' | 'error';
+	loadedBytes: number;
+	totalBytes: number | null;
+}
+
 const cache = new Map<string, THREE.Group>();
 const inFlight = new Map<string, Promise<THREE.Group>>();
+const loadInfoMap = new Map<string, ModelLoadInfo>();
+
+/** Returns current load status and byte sizes for all requested models. */
+export function getModelLoadInfos(): ModelLoadInfo[] {
+	return Array.from(loadInfoMap.values());
+}
+
+/** Formats a byte count into a human-readable string (B, KB, MB). */
+export function formatBytes(bytes: number): string {
+	if (bytes < 1024) return `${bytes} B`;
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+	return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 /** Clears cached 3D model groups and in-flight promises. */
 export function clearModelCache(): void {
 	cache.clear();
 	inFlight.clear();
+	loadInfoMap.clear();
 }
 const objLoader = new OBJLoader();
 const mtlLoader = new MTLLoader();
@@ -121,10 +142,37 @@ export async function loadOBJ(url: string, mtlUrl?: string): Promise<THREE.Group
 		objLoader.setMaterials(null as unknown as MTLLoader.MaterialCreator);
 	}
 
-	const group = await objLoader.loadAsync(url);
-	const raw = prepareRawObjGroup(group);
-	cache.set(url, raw);
-	return cloneGroupWithMaterials(raw);
+	loadInfoMap.set(url, { url, status: 'loading', loadedBytes: 0, totalBytes: null });
+	try {
+		const group = await objLoader.loadAsync(url, (ev) => {
+			loadInfoMap.set(url, {
+				url,
+				status: 'loading',
+				loadedBytes: ev.loaded,
+				totalBytes: ev.lengthComputable && ev.total > 0 ? ev.total : null
+			});
+		});
+		const prev = loadInfoMap.get(url);
+		const finalBytes = prev?.totalBytes ?? prev?.loadedBytes ?? 0;
+		loadInfoMap.set(url, {
+			url,
+			status: 'loaded',
+			loadedBytes: finalBytes,
+			totalBytes: prev?.totalBytes ?? (finalBytes > 0 ? finalBytes : null)
+		});
+		const raw = prepareRawObjGroup(group);
+		cache.set(url, raw);
+		return cloneGroupWithMaterials(raw);
+	} catch (err) {
+		const prev = loadInfoMap.get(url);
+		loadInfoMap.set(url, {
+			url,
+			status: 'error',
+			loadedBytes: prev?.loadedBytes ?? 0,
+			totalBytes: prev?.totalBytes ?? null
+		});
+		throw err;
+	}
 }
 
 /**
@@ -138,24 +186,53 @@ export async function loadGLB(url: string): Promise<THREE.Group> {
 	let pending = inFlight.get(url);
 	if (!pending) {
 		const loader = getGltfLoader();
-		pending = loader.loadAsync(url).then((gltf) => {
-			const wrapper = new THREE.Group();
-			wrapper.add(gltf.scene);
-			wrapper.traverse((child) => {
-				if (child instanceof THREE.Mesh) {
-					if (Array.isArray(child.material)) {
-						child.material.forEach((m) => {
-							m.userData.baseOpacity = m.opacity ?? 1;
-						});
-					} else if (child.material) {
-						child.material.userData.baseOpacity = child.material.opacity ?? 1;
+		loadInfoMap.set(url, { url, status: 'loading', loadedBytes: 0, totalBytes: null });
+		pending = loader
+			.loadAsync(url, (ev) => {
+				loadInfoMap.set(url, {
+					url,
+					status: 'loading',
+					loadedBytes: ev.loaded,
+					totalBytes: ev.lengthComputable && ev.total > 0 ? ev.total : null
+				});
+			})
+			.then((gltf) => {
+				const prev = loadInfoMap.get(url);
+				const finalBytes = prev?.totalBytes ?? prev?.loadedBytes ?? 0;
+				loadInfoMap.set(url, {
+					url,
+					status: 'loaded',
+					loadedBytes: finalBytes,
+					totalBytes: prev?.totalBytes ?? (finalBytes > 0 ? finalBytes : null)
+				});
+				const wrapper = new THREE.Group();
+				wrapper.add(gltf.scene);
+				wrapper.traverse((child) => {
+					if (child instanceof THREE.Mesh) {
+						if (Array.isArray(child.material)) {
+							child.material.forEach((m) => {
+								m.userData.baseOpacity = m.opacity ?? 1;
+							});
+						} else if (child.material) {
+							child.material.userData.baseOpacity = child.material.opacity ?? 1;
+						}
 					}
-				}
+				});
+				cache.set(url, wrapper);
+				inFlight.delete(url);
+				return wrapper;
+			})
+			.catch((err) => {
+				const prev = loadInfoMap.get(url);
+				loadInfoMap.set(url, {
+					url,
+					status: 'error',
+					loadedBytes: prev?.loadedBytes ?? 0,
+					totalBytes: prev?.totalBytes ?? null
+				});
+				inFlight.delete(url);
+				throw err;
 			});
-			cache.set(url, wrapper);
-			inFlight.delete(url);
-			return wrapper;
-		});
 		inFlight.set(url, pending);
 	}
 

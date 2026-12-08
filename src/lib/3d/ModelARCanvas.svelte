@@ -35,6 +35,7 @@
 
 	export interface ARDiagnostics {
 		models: Record<string, ModelBoundsReport>;
+		modelLoads: ModelLoadInfo[];
 		planes: Record<string, PlaneMeasurement>;
 		activeSeam: SeamDiagnostics | null;
 		allSeams: SeamDiagnostics[];
@@ -50,7 +51,7 @@
 	import { resolveCanvasConfig } from '../manifest/repository';
 	import type { ARMachineState } from '../state/arStateMachine';
 	import { updatePlacementOnRoot } from './modelNormalization';
-	import { loadModel3D, resolveModelUrl } from './modelLoader';
+	import { loadModel3D, resolveModelUrl, getModelLoadInfos, type ModelLoadInfo } from './modelLoader';
 	import {
 		evaluateAllPairSeams,
 		type PaintingPoseFrame,
@@ -1164,6 +1165,7 @@
 
 				onDiagnosticsUpdate({
 					models,
+					modelLoads: getModelLoadInfos(),
 					planes: planeMap,
 					activeSeam: activeSeam ? toSeamDiag(activeSeam) : null,
 					allSeams: allSeams.map(toSeamDiag)

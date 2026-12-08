@@ -8,7 +8,7 @@
 		type CalibrationGestureMode
 	} from '#lib/3d/ModelARCanvas.svelte';
 	import Model3DModal from '#lib/3d/Model3DModal.svelte';
-	import { preloadManifestModels, preloadPairModels } from '#lib/3d/modelLoader';
+	import { formatBytes, preloadManifestModels, preloadPairModels } from '#lib/3d/modelLoader';
 	import { composeCalibrationRotation } from '#lib/3d/modelNormalization';
 	import {
 		StaticManifestRepository,
@@ -790,6 +790,35 @@
 									<div class="mt-0.5 text-rose-300">
 										{seam.failureReasons.join(' · ')}
 									</div>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+
+				{#if arDiagnostics?.modelLoads && arDiagnostics.modelLoads.length > 0}
+					<div class="mt-2 space-y-1 border-t border-white/10 pt-2">
+						<div class="text-[10px] font-bold text-cyan-300 uppercase">Model Size</div>
+						{#each arDiagnostics.modelLoads as load (load.url)}
+							{@const fileName = load.url.split('/').pop() ?? load.url}
+							<div class="flex items-center justify-between gap-2 text-[10px]">
+								<span class="truncate text-zinc-300" title={load.url}>{fileName}</span>
+								{#if load.status === 'loading'}
+									<span class="shrink-0 font-semibold text-amber-300">
+										{formatBytes(load.loadedBytes)}{load.totalBytes
+											? ` / ${formatBytes(load.totalBytes)} (${Math.round((load.loadedBytes / load.totalBytes) * 100)}%)`
+											: ' ...'}
+									</span>
+								{:else if load.status === 'error'}
+									<span class="shrink-0 font-semibold text-rose-400">error</span>
+								{:else}
+									<span class="shrink-0 font-semibold text-emerald-300">
+										{load.totalBytes
+											? formatBytes(load.totalBytes)
+											: load.loadedBytes > 0
+												? formatBytes(load.loadedBytes)
+												: 'cached'}
+									</span>
 								{/if}
 							</div>
 						{/each}
