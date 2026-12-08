@@ -17,21 +17,20 @@ export const GET: RequestHandler = async () => {
 				return json({
 					status: 'ok',
 					app: 'ok',
-					backend_url: url,
 					backend: backendHealth
 				});
 			} else {
-				lastError = `HTTP ${res.status}: ${await res.text()}`;
+				lastError = `HTTP ${res.status}`;
 			}
 		} catch (e: unknown) {
-			lastError = e instanceof Error ? e.message : String(e);
+			console.warn('[health] backend check failed:', e);
+			lastError = 'unreachable';
 		}
 	}
 
 	return json({
 		status: 'degraded',
 		app: 'ok',
-		backend_url: process.env.BACKEND_URL || null,
 		backend_error: lastError,
 		paintings: ['painting-a-solar', 'painting-b-lunar', 'irlo1', 'irlo2']
 	});

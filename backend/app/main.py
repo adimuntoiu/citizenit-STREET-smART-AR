@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
+import hmac
 import logging
 import re
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .config import settings
 from .model_optimizer import (
@@ -26,7 +28,7 @@ UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{
 
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
+    if forwarded and settings.trust_proxy_headers:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
 
@@ -58,10 +60,20 @@ app = FastAPI(title="Painting Detection API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[o.strip() for o in settings.cors_allowed_origins.split(",") if o.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "x-internal-token"],
 )
+
+
+@app.middleware("http")
+async def require_internal_token(request: Request, call_next):
+    expected = settings.internal_api_token
+    if expected and request.method == "POST":
+        supplied = request.headers.get("x-internal-token", "")
+        if not hmac.compare_digest(supplied, expected):
+            return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+    return await call_next(request)
 
 
 @app.get("/api/health")

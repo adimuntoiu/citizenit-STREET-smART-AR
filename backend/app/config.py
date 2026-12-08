@@ -23,14 +23,13 @@ class Settings(BaseSettings):
     supabase_url: str = Field(
         default="", validation_alias=AliasChoices("SUPABASE_URL", "PUBLIC_SUPABASE_URL")
     )
-    # Accepts SUPABASE_SERVICE_ROLE_KEY, SUPABASE_SERVICE_KEY, SUPABASE_SECKEY, or anon key fallback
+    # Accepts SUPABASE_SERVICE_ROLE_KEY, SUPABASE_SERVICE_KEY, SUPABASE_SECKEY or SUPABASE_KEY
     supabase_service_key: str = Field(
         default="",
         validation_alias=AliasChoices(
             "SUPABASE_SERVICE_ROLE_KEY",
             "SUPABASE_SERVICE_KEY",
             "SUPABASE_SECKEY",
-            "PUBLIC_SUPABASE_ANON_KEY",
             "SUPABASE_KEY",
         ),
     )
@@ -46,6 +45,14 @@ class Settings(BaseSettings):
     optimizer_memory_limit_mb: int = 2048
     optimizer_timeout_s: int = 180
     optimize_rate_limit_per_min: int = 10
+
+    # Security: comma-separated list of allowed CORS origins (empty = same-origin only)
+    # and whether to trust X-Forwarded-For (only enable behind a trusted reverse proxy).
+    cors_allowed_origins: str = ""
+    trust_proxy_headers: bool = False
+    # Shared secret the SvelteKit proxy sends in `x-internal-token`; when set, the
+    # backend rejects mutating requests without it.
+    internal_api_token: str = ""
 
     model_config = SettingsConfigDict(
         env_file=[BASE_DIR / ".env", BASE_DIR.parent / ".env"],

@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { isDemoModeAllowed } from '#lib/server/security';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const supabaseUrl = process.env.PUBLIC_SUPABASE_URL || 'https://placeholder-project.supabase.co';
@@ -22,7 +23,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	 */
 	event.locals.safeGetSession = async () => {
 		// Mock local session for testing/demo when Supabase is not connected
-		const demoCookie = event.cookies.get('artizart_demo_session');
+		const demoCookie = isDemoModeAllowed() ? event.cookies.get('artizart_demo_session') : undefined;
 		if (demoCookie) {
 			try {
 				const parsed = JSON.parse(demoCookie);
@@ -60,9 +61,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	return resolve(event, {
+	const response = await resolve(event, {
 		filterSerializedResponseHeaders(name: string) {
 			return name === 'content-range' || name === 'x-supabase-api-version';
 		}
 	});
+	response.headers.set('X-Content-Type-Options', 'nosniff');
+	response.headers.set('X-Frame-Options', 'DENY');
+	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+	response.headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+	response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
+	return response;
 };

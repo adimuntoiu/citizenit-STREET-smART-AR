@@ -9,6 +9,10 @@
  */
 import { json, error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
+import { isSafeRemoteUrl } from '#lib/server/security';
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_SYNC_ARTWORKS = 100;
 
 interface SyncArtwork {
 	id: string;
@@ -18,19 +22,17 @@ interface SyncArtwork {
 	model_path?: string | null;
 }
 
-export async function POST({ request, locals, cookies }: RequestEvent) {
+export async function POST({ request, locals }: RequestEvent) {
 	const { user } = await locals.safeGetSession();
-	const isDemo = cookies.get('artizart_demo_session');
-	if (!user && !isDemo) {
-		// Allow unauthenticated local sync in development / demo mode
-		console.log('[recognize/sync] Syncing in guest / demo mode');
+	if (!user) {
+		throw error(401, 'Authentication required.');
 	}
 
 	let artworks: SyncArtwork[] = [];
 	try {
 		const body = await request.json();
 		if (Array.isArray(body?.artworks)) {
-			artworks = body.artworks;
+			artworks = body.artworks.slice(0, MAX_SYNC_ARTWORKS);
 		}
 	} catch {
 		// body may be empty on simple touch calls
@@ -72,6 +74,7 @@ export async function POST({ request, locals, cookies }: RequestEvent) {
 		let catalogUpdated = false;
 
 		for (const art of artworks) {
+			if (typeof art?.id !== 'string' || typeof art?.image_path !== 'string') continue;
 			if (!art.id || !art.image_path) continue;
 			const safeId = art.id.replace(/[^a-zA-Z0-9_-]/g, '_');
 			let imageFileName = `${safeId}.png`;
@@ -80,7 +83,7 @@ export async function POST({ request, locals, cookies }: RequestEvent) {
 			if (art.image_path.startsWith('data:image/')) {
 				try {
 					const base64Data = art.image_path.split(',')[1];
-					if (base64Data) {
+					if (base64Data && base64Data.length <= MAX_IMAGE_BYTES * 1.4) {
 						fs.writeFileSync(imageDestPath, nodeBuffer.from(base64Data, 'base64'));
 						catalogUpdated = true;
 					}
@@ -88,27 +91,48 @@ export async function POST({ request, locals, cookies }: RequestEvent) {
 					console.warn(`[recognize/sync] Failed to save data URL for ${art.id}:`, imgErr);
 				}
 			} else if (art.image_path.startsWith('http://') || art.image_path.startsWith('https://')) {
+				// SSRF guard: https + public hosts only, no redirects, size-capped
+				if (!isSafeRemoteUrl(art.image_path)) {
+					console.warn(`[recognize/sync] Blocked unsafe image URL for ${safeId}`);
+					continue;
+				}
 				try {
-					const res = await fetch(art.image_path);
-					if (res.ok) {
+					const res = await fetch(art.image_path, {
+						redirect: 'error',
+						signal: AbortSignal.timeout(10_000)
+					});
+					const len = Number(res.headers.get('content-length') ?? 0);
+					const ctype = res.headers.get('content-type') ?? '';
+					if (res.ok && ctype.startsWith('image/') && len <= MAX_IMAGE_BYTES) {
 						const buf = nodeBuffer.from(await res.arrayBuffer());
-						fs.writeFileSync(imageDestPath, buf);
-						catalogUpdated = true;
+						if (buf.length <= MAX_IMAGE_BYTES) {
+							fs.writeFileSync(imageDestPath, buf);
+							catalogUpdated = true;
+						}
 					}
 				} catch (fetchErr) {
 					console.warn(`[recognize/sync] Failed to fetch image URL for ${art.id}:`, fetchErr);
 				}
 			} else if (!art.image_path.startsWith('/')) {
-				imageFileName = art.image_path;
+				// Local catalog filename: strip any directory component (path traversal)
+				const base = path.basename(art.image_path.replace(/\\/g, '/'));
+				if (!/^[A-Za-z0-9._-]{1,128}$/.test(base) || base.startsWith('.')) continue;
+				imageFileName = base;
 			}
 
 			const existingIdx = currentCatalog.findIndex((c) => c.id === art.id);
 			const entry = {
 				id: art.id,
-				title: art.title || 'Untitled',
-				artist: art.artist_name || 'Artist',
+				title: String(art.title || 'Untitled').slice(0, 200),
+				artist: String(art.artist_name || 'Artist').slice(0, 200),
 				image: imageFileName,
-				model_path: art.model_path || '/demo/models/default.glb'
+				model_path:
+					typeof art.model_path === 'string' &&
+					(art.model_path.startsWith('https://') ||
+						(art.model_path.startsWith('/') && !art.model_path.startsWith('//'))) &&
+					!art.model_path.includes('..')
+						? art.model_path
+						: '/demo/models/default.glb'
 			};
 
 			if (existingIdx >= 0) {
@@ -133,8 +157,7 @@ export async function POST({ request, locals, cookies }: RequestEvent) {
 			message: `Detector synced with ${artworks.length} artworks`
 		});
 	} catch (err) {
-		const msg = err instanceof Error ? err.message : String(err);
-		console.error('[recognize/sync] Failed to sync artworks:', msg);
-		return json({ ok: false, message: msg }, { status: 500 });
+		console.error('[recognize/sync] Failed to sync artworks:', err);
+		return json({ ok: false, message: 'Sync failed.' }, { status: 500 });
 	}
 }

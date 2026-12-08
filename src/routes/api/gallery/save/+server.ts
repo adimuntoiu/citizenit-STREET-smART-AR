@@ -9,7 +9,23 @@ import { json, error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 
+import { isDemoModeAllowed, isValidUuid, sanitizeStoragePath } from '#lib/server/security';
+
 const DEFAULT_ARTIST_PROFILE_ID = '8f83f2d0-e1bd-4dd8-b760-5c648413b952';
+const MAX_ARTWORKS = 100;
+const MAX_TEXT = 500;
+
+function clip(v: unknown, fallback: string): string {
+	return (typeof v === 'string' && v.trim() ? v.trim() : fallback).slice(0, MAX_TEXT);
+}
+
+/** Accepts only safe storage paths or https URLs; drops anything else. */
+function safePath(v: unknown): string | null {
+	if (typeof v !== 'string' || !v) return null;
+	if (v.length > 2048) return null;
+	if (v.startsWith('https://')) return v;
+	return sanitizeStoragePath(v);
+}
 
 function getAdminClient() {
 	const url = process.env.PUBLIC_SUPABASE_URL;
@@ -23,26 +39,29 @@ function getAdminClient() {
 	return createClient(url, serviceKey);
 }
 
-function isValidUuid(id: string): boolean {
-	return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
-}
-
 export async function POST({ request, locals, fetch }: RequestEvent) {
 	try {
 		const body = await request.json();
-		const { id, title, description, status, artworks, owner_id } = body;
+		const { id, title, description, status, artworks } = body;
 
 		if (!title || typeof title !== 'string') {
 			throw error(400, 'Gallery title is required.');
 		}
 
 		const { user } = await locals.safeGetSession();
-		const effectiveOwnerId =
-			user?.id && isValidUuid(user.id)
-				? user.id
-				: owner_id && isValidUuid(owner_id)
-					? owner_id
-					: DEFAULT_ARTIST_PROFILE_ID;
+		if (!user) {
+			throw error(401, 'Authentication required.');
+		}
+		// Owner always derives from the verified session. Demo users (non-UUID ids) only
+		// exist in local demo mode and fall back to the default profile.
+		let effectiveOwnerId: string;
+		if (isValidUuid(user.id)) {
+			effectiveOwnerId = user.id;
+		} else if (isDemoModeAllowed()) {
+			effectiveOwnerId = DEFAULT_ARTIST_PROFILE_ID;
+		} else {
+			throw error(403, 'Invalid user identity.');
+		}
 
 		const supabase = getAdminClient();
 		if (!supabase) {
@@ -52,6 +71,18 @@ export async function POST({ request, locals, fetch }: RequestEvent) {
 			);
 		}
 		const galleryId = id && isValidUuid(id) ? id : crypto.randomUUID();
+
+		// Ownership check: callers may only modify galleries they own
+		if (id && isValidUuid(id)) {
+			const { data: existing } = await supabase
+				.from('galleries')
+				.select('owner_id')
+				.eq('id', galleryId)
+				.maybeSingle();
+			if (existing && existing.owner_id !== effectiveOwnerId) {
+				throw error(403, 'You do not own this gallery.');
+			}
+		}
 
 		// 1. Ensure profile exists in public.profiles for effectiveOwnerId
 		const { data: existingProfile } = await supabase
@@ -66,7 +97,7 @@ export async function POST({ request, locals, fetch }: RequestEvent) {
 				username: 'artist',
 				display_name: 'Artist',
 				role: 'artist',
-				approved: true
+				approved: false
 			});
 		}
 
@@ -74,8 +105,8 @@ export async function POST({ request, locals, fetch }: RequestEvent) {
 		const { error: gErr } = await supabase.from('galleries').upsert({
 			id: galleryId,
 			owner_id: effectiveOwnerId,
-			title: title.trim(),
-			description: description ? String(description).trim() : '',
+			title: title.trim().slice(0, MAX_TEXT),
+			description: description ? String(description).trim().slice(0, 5000) : '',
 			status: status === 'published' ? 'published' : 'draft'
 		});
 
@@ -86,23 +117,34 @@ export async function POST({ request, locals, fetch }: RequestEvent) {
 
 		// 3. Clear old artworks if updating
 		if (id) {
-			await supabase.from('artworks').delete().eq('gallery_id', galleryId);
+			await supabase
+				.from('artworks')
+				.delete()
+				.eq('gallery_id', galleryId)
+				.eq('owner_id', effectiveOwnerId);
 		}
 
 		// 4. Insert artworks
-		const artworkRows = (Array.isArray(artworks) ? artworks : []).map((a, idx) => ({
-			id: a.id && isValidUuid(a.id) ? a.id : crypto.randomUUID(),
+		const rawArtworks = (Array.isArray(artworks) ? artworks : []).slice(0, MAX_ARTWORKS);
+		const artworkRows = rawArtworks.map((a: Record<string, unknown>, idx: number) => ({
+			id: isValidUuid(a.id) ? a.id : crypto.randomUUID(),
 			gallery_id: galleryId,
 			owner_id: effectiveOwnerId,
-			title: a.title || `Artwork ${idx + 1}`,
-			artist_name: a.artist_name || 'IRLO',
-			image_path: a.image_path || '',
-			thumb_path: a.thumb_path || a.image_path || '',
-			model_path: a.model_path || null,
-			model_poster_path: a.model_poster_path || null,
+			title: clip(a.title, `Artwork ${idx + 1}`),
+			artist_name: clip(a.artist_name, 'IRLO'),
+			image_path:
+				typeof a.image_path === 'string' && a.image_path.startsWith('data:image/')
+					? a.image_path.slice(0, 5_000_000)
+					: (safePath(a.image_path) ?? ''),
+			thumb_path: safePath(a.thumb_path) ?? safePath(a.image_path) ?? '',
+			model_path: safePath(a.model_path),
+			model_poster_path: safePath(a.model_poster_path),
 			model_source: a.model_path ? 'uploaded' : null,
-			target_path: a.target_path ?? null,
-			trackability_score: a.trackability_score ?? null,
+			target_path: safePath(a.target_path),
+			trackability_score:
+				typeof a.trackability_score === 'number' && Number.isFinite(a.trackability_score)
+					? a.trackability_score
+					: null,
 			sort_order: typeof a.sort_order === 'number' ? a.sort_order : idx
 		}));
 
@@ -141,8 +183,11 @@ export async function POST({ request, locals, fetch }: RequestEvent) {
 			}
 		});
 	} catch (err: unknown) {
-		const msg = err instanceof Error ? err.message : String(err);
-		console.error('[gallery/save] Error:', msg);
-		return json({ ok: false, error: msg }, { status: 500 });
+		if (err && typeof err === 'object' && 'status' in err && 'body' in err) {
+			// Re-throw SvelteKit HttpError (401/403/400...)
+			throw err;
+		}
+		console.error('[gallery/save] Error:', err);
+		return json({ ok: false, error: 'Internal server error.' }, { status: 500 });
 	}
 }

@@ -1,4 +1,9 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
+import { SlidingWindowRateLimiter, getClientIp } from '#lib/server/rateLimit';
+
+const MAX_FRAME_BYTES = 10 * 1024 * 1024;
+const RECOGNIZE_LIMIT_PER_MIN = parseInt(process.env.RECOGNIZE_RATE_LIMIT_PER_MIN || '240', 10);
+const recognizeLimiter = new SlidingWindowRateLimiter(RECOGNIZE_LIMIT_PER_MIN, 60_000);
 
 interface StdioStream {
 	on(event: 'data', listener: (chunk: Uint8Array) => void): void;
@@ -194,10 +199,26 @@ class PythonDetectorBridge {
 const bridge = new PythonDetectorBridge();
 
 export const POST: RequestHandler = async ({ request }) => {
-	const formData = await request.formData();
+	const rl = recognizeLimiter.check(getClientIp(request));
+	if (!rl.allowed) {
+		return json(
+			{ match: false, error: 'Too many requests.' },
+			{ status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+		);
+	}
+	const declaredLen = Number(request.headers.get('content-length') ?? 0);
+	if (declaredLen > MAX_FRAME_BYTES + 1024 * 64) {
+		return json({ error: 'Camera frame too large' }, { status: 413 });
+	}
+	let formData: FormData;
+	try {
+		formData = await request.formData();
+	} catch {
+		return json({ error: 'Invalid multipart payload' }, { status: 400 });
+	}
 	const file = formData.get('file');
-	if (!(file instanceof Blob)) {
-		return json({ error: 'Uploaded file must be an image' }, { status: 400 });
+	if (!(file instanceof Blob) || !file.type.startsWith('image/') || file.size > MAX_FRAME_BYTES) {
+		return json({ error: 'Uploaded file must be an image (max 10 MB)' }, { status: 400 });
 	}
 
 	// 1. Try remote backend service (BACKEND_URL) or local Uvicorn HTTP server (port 8000)
@@ -216,6 +237,9 @@ export const POST: RequestHandler = async ({ request }) => {
 			const res = await fetch(targetUrl, {
 				method: 'POST',
 				body: forwardData,
+				headers: process.env.INTERNAL_API_TOKEN
+					? { 'x-internal-token': process.env.INTERNAL_API_TOKEN }
+					: undefined,
 				signal: controller.signal
 			});
 			clearTimeout(timeout);
@@ -228,8 +252,7 @@ export const POST: RequestHandler = async ({ request }) => {
 				return json(
 					{
 						match: false,
-						error: `Backend error (${res.status})`,
-						details: errText
+						error: `Backend error (${res.status})`
 					},
 					{ status: res.status }
 				);
@@ -255,8 +278,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			{
 				match: false,
 				error: 'Recognition backend is offline or unconfigured.',
-				hint: 'Run "npm run setup:backend" or start FastAPI backend ("npm run dev:backend").',
-				details: msg
+				hint: 'Run "npm run setup:backend" or start FastAPI backend ("npm run dev:backend").'
 			},
 			{ status: 503 }
 		);

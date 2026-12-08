@@ -13,6 +13,7 @@ import {
 	validateGlbHeader
 } from '#lib/utils/imageProcessing';
 import { SlidingWindowRateLimiter, getClientIp } from '#lib/server/rateLimit';
+import { isDemoModeAllowed, isValidUuid, sanitizeStoragePath } from '#lib/server/security';
 
 const ALLOWED_BUCKETS = new Set(['artwork-images', 'models', 'targets']);
 const MAX_TARGET_SIZE_MB = 20;
@@ -31,8 +32,17 @@ function getAdminClient() {
 	return createClient(url, serviceKey);
 }
 
-export async function POST({ request }: RequestEvent) {
+export async function POST({ request, locals }: RequestEvent) {
 	try {
+		const { user } = await locals.safeGetSession();
+		if (!user) {
+			return json({ ok: false, error: 'Authentication required.' }, { status: 401 });
+		}
+		const ownerPrefix = isValidUuid(user.id) ? user.id : isDemoModeAllowed() ? 'demo' : null;
+		if (!ownerPrefix) {
+			return json({ ok: false, error: 'Invalid user identity.' }, { status: 403 });
+		}
+
 		const ip = getClientIp(request);
 		const rl = uploadLimiter.check(ip);
 		if (!rl.allowed) {
@@ -51,7 +61,8 @@ export async function POST({ request }: RequestEvent) {
 			return json({ ok: false, error: `Invalid storage bucket "${bucket}".` }, { status: 400 });
 		}
 
-		if (rawFilePath.includes('..') || rawFilePath.startsWith('/')) {
+		const cleanPath = sanitizeStoragePath(rawFilePath);
+		if (!cleanPath) {
 			return json({ ok: false, error: 'Invalid upload file path.' }, { status: 400 });
 		}
 
@@ -69,7 +80,10 @@ export async function POST({ request }: RequestEvent) {
 		const contentHash = Array.from(new Uint8Array(digestBuf), (b) =>
 			b.toString(16).padStart(2, '0')
 		).join('');
-		let filePath = rawFilePath;
+		// Every object is namespaced under the caller's own id so uploads (upsert) can never
+		// overwrite another user's files.
+		const leafName = cleanPath.split('/').pop() as string;
+		let filePath = `${ownerPrefix}/${leafName}`;
 
 		if (bucket === 'models') {
 			if (!rawFilePath.toLowerCase().endsWith('.glb')) {
@@ -89,10 +103,14 @@ export async function POST({ request }: RequestEvent) {
 				return json({ ok: false, error: headerCheck.error }, { status: 400 });
 			}
 			// Content-hashed object name for immutable CDN caching
-			const parts = rawFilePath.split('/').filter(Boolean);
-			const ownerPrefix = parts.length > 1 ? parts[0] : 'shared';
 			filePath = `${ownerPrefix}/${contentHash.slice(0, 16)}.glb`;
 		} else if (bucket === 'artwork-images') {
+			if (!/\.(jpe?g|png|webp)$/i.test(leafName)) {
+				return json(
+					{ ok: false, error: 'Only JPEG, PNG or WebP images are allowed.' },
+					{ status: 400 }
+				);
+			}
 			if (uint8.byteLength > MAX_IMAGE_SIZE_MB * 1024 * 1024) {
 				return json(
 					{ ok: false, error: `Image exceeds maximum limit of ${MAX_IMAGE_SIZE_MB} MB.` },
@@ -122,13 +140,18 @@ export async function POST({ request }: RequestEvent) {
 			);
 		}
 
+		// Content type is derived server-side, never trusted from the client (prevents stored XSS via SVG/HTML)
+		const imgExt = leafName.split('.').pop()?.toLowerCase();
 		const contentType =
-			file.type ||
-			(bucket === 'models'
+			bucket === 'models'
 				? 'model/gltf-binary'
 				: bucket === 'targets'
 					? 'application/octet-stream'
-					: 'image/jpeg');
+					: imgExt === 'png'
+						? 'image/png'
+						: imgExt === 'webp'
+							? 'image/webp'
+							: 'image/jpeg';
 
 		const { data, error: uploadErr } = await supabase.storage
 			.from(bucket)
@@ -140,7 +163,7 @@ export async function POST({ request }: RequestEvent) {
 
 		if (uploadErr) {
 			console.error('[gallery/upload] Storage upload error:', uploadErr);
-			return json({ ok: false, error: uploadErr.message }, { status: 500 });
+			return json({ ok: false, error: 'Upload failed.' }, { status: 500 });
 		}
 
 		const { data: pubData } = supabase.storage.from(bucket).getPublicUrl(data.path);
@@ -152,8 +175,7 @@ export async function POST({ request }: RequestEvent) {
 			bytes: uint8.byteLength
 		});
 	} catch (err: unknown) {
-		const msg = err instanceof Error ? err.message : String(err);
-		console.error('[gallery/upload] Error:', msg);
-		return json({ ok: false, error: msg }, { status: 500 });
+		console.error('[gallery/upload] Error:', err);
+		return json({ ok: false, error: 'Internal server error.' }, { status: 500 });
 	}
 }

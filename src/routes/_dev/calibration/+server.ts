@@ -1,4 +1,5 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
+import { dev } from '$app/environment';
 import { normalizeModelSpec } from '#lib/manifest/repository';
 import type { ArtManifest, ModelSpec } from '#lib/manifest/types';
 
@@ -10,7 +11,8 @@ interface CalibrationSavePayload {
 }
 
 function isCalibrationEnabled(): boolean {
-	return true;
+	// Writes to the repo manifest: local development only.
+	return dev;
 }
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -28,6 +30,19 @@ export const POST: RequestHandler = async ({ request }) => {
 	const targetId = typeof body.targetId === 'string' ? body.targetId.trim() : '';
 	if (!targetId || !body.spec || typeof body.spec !== 'object') {
 		return json({ error: 'targetId and spec are required' }, { status: 400 });
+	}
+
+	if (targetId.length > 128 || !/^[A-Za-z0-9._-]+$/.test(targetId)) {
+		return json({ error: 'Invalid targetId' }, { status: 400 });
+	}
+	const specUrl = (body.spec as { url?: unknown }).url;
+	if (
+		specUrl !== undefined &&
+		(typeof specUrl !== 'string' ||
+			!(specUrl.startsWith('/') && !specUrl.startsWith('//')) ||
+			specUrl.includes('..'))
+	) {
+		return json({ error: 'spec.url must be a local absolute path' }, { status: 400 });
 	}
 
 	const fsModName = 'node:fs/promises';

@@ -24,7 +24,8 @@
 		errorMessage = null;
 		successMessage = null;
 
-		const redirectTo = page.url.searchParams.get('redirectTo') || '/artist';
+		const rawRedirect = page.url.searchParams.get('redirectTo') || '/artist';
+		const redirectTo = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.includes('\\') ? rawRedirect : '/artist';
 
 		try {
 			// Check if using placeholder credentials
