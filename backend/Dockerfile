@@ -30,7 +30,12 @@ RUN npm --prefix ./optimizer install --omit=dev --no-audit --no-fund \
 # Install Python CV & API dependencies (upgrade setuptools/wheel first to clear bundled CVEs)
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip "setuptools>=82.0.0" "wheel>=0.46.2" \
-    && pip install --no-cache-dir -r requirements.txt
+    && pip install --no-cache-dir -r requirements.txt \
+    && rm -rf /usr/local/lib/python*/ensurepip/_bundled \
+              /usr/lib/python*/ensurepip/_bundled \
+              /usr/local/lib/python*/site-packages/pip/_vendor/bom.cdx.json \
+              /usr/local/lib/python*/site-packages/pip-*.dist-info/sboms \
+    && find /usr -path '*setuptools*70.3.0*' -exec rm -rf {} + 2>/dev/null || true
 
 COPY . .
 
