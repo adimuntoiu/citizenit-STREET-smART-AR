@@ -1,12 +1,11 @@
 import json
 import logging
-import urllib.error
 import urllib.parse
-import urllib.request
 from typing import Any
 
 import cv2
 import numpy as np
+import requests
 
 from .config import settings
 
@@ -21,9 +20,13 @@ def _supabase_get(path: str) -> bytes:
     # as `apikey`; legacy JWT keys are also sent as a Bearer token.
     if not key.startswith("sb_"):
         headers["Authorization"] = f"Bearer {key}"
-    req = urllib.request.Request(f"{base}{path}", headers=headers)
-    with urllib.request.urlopen(req, timeout=settings.supabase_timeout_s) as resp:
-        return resp.read()
+    resp = requests.get(
+        f"{base}{path}",
+        headers=headers,
+        timeout=settings.supabase_timeout_s,
+    )
+    resp.raise_for_status()
+    return resp.content
 
 
 _SUPABASE_ALIASES = {
@@ -93,11 +96,11 @@ def _load_artworks_supabase(seen_ids: set[str]) -> list[tuple[dict[str, Any], np
         if raw_id in seen_ids:
             continue
         # image_path may be a full URL (Supabase public URL) or a relative storage path
-        if image_path.startswith("http"):
+        if image_path.startswith(("http://", "https://")):
             try:
-                req = urllib.request.Request(image_path)
-                with urllib.request.urlopen(req, timeout=settings.supabase_timeout_s) as resp:
-                    data = resp.read()
+                resp = requests.get(image_path, timeout=settings.supabase_timeout_s)
+                resp.raise_for_status()
+                data = resp.content
             except Exception as e:
                 logger.warning("Could not download artwork image %s: %s", image_path, e)
                 continue
@@ -106,8 +109,9 @@ def _load_artworks_supabase(seen_ids: set[str]) -> list[tuple[dict[str, Any], np
                 data = _supabase_get(
                     f"/storage/v1/object/artwork-images/{urllib.parse.quote(image_path)}"
                 )
-            except urllib.error.HTTPError as e:
-                logger.warning("Artwork image %s not in bucket (HTTP %s)", image_path, e.code)
+            except requests.HTTPError as e:
+                status = e.response.status_code if e.response is not None else "unknown"
+                logger.warning("Artwork image %s not in bucket (HTTP %s)", image_path, status)
                 continue
 
         bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
@@ -156,8 +160,9 @@ def _load_catalog_supabase() -> list[tuple[dict[str, Any], np.ndarray]]:
             data = _supabase_get(
                 f"/storage/v1/object/{bucket}/{urllib.parse.quote(image_path)}"
             )
-        except urllib.error.HTTPError as e:
-            logger.warning("Image %s not found in bucket (HTTP %s)", image_path, e.code)
+        except requests.HTTPError as e:
+            status = e.response.status_code if e.response is not None else "unknown"
+            logger.warning("Image %s not found in bucket (HTTP %s)", image_path, status)
             continue
         bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
         if bgr is None:

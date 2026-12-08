@@ -1,5 +1,4 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { dev } from '$app/environment';
 import { normalizeModelSpec } from '#lib/manifest/repository';
 import type { ArtManifest, ModelSpec } from '#lib/manifest/types';
 
@@ -12,7 +11,7 @@ interface CalibrationSavePayload {
 
 function isCalibrationEnabled(): boolean {
 	// Writes to the repo manifest: local development only.
-	return dev;
+	return Boolean(import.meta.env.DEV) && process.env.NODE_ENV !== 'production';
 }
 
 export const POST: RequestHandler = async ({ request }) => {

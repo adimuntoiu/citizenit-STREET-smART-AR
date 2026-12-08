@@ -1,7 +1,6 @@
 /**
  * Shared server-side security helpers.
  */
-import { isIP } from 'node:net';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -18,11 +17,19 @@ export function isDemoModeAllowed(): boolean {
 /** Returns true when the hostname is a loopback / private / link-local / metadata address. */
 export function isPrivateHost(hostname: string): boolean {
 	const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-	if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) return true;
+	if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) {
+		return true;
+	}
 	if (host.endsWith('.local')) return true;
-	const ipVersion = isIP(host);
-	if (ipVersion === 4) {
-		const [a, b] = host.split('.').map(Number);
+	if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+
+	const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+	if (ipv4) {
+		const a = Number(ipv4[1]);
+		const b = Number(ipv4[2]);
+		const c = Number(ipv4[3]);
+		const d = Number(ipv4[4]);
+		if (a > 255 || b > 255 || c > 255 || d > 255) return true;
 		return (
 			a === 0 ||
 			a === 10 ||
@@ -33,16 +40,23 @@ export function isPrivateHost(hostname: string): boolean {
 			(a === 100 && b >= 64 && b <= 127)
 		);
 	}
-	if (ipVersion === 6) {
+
+	if (host.includes(':')) {
 		return (
 			host === '::1' ||
 			host === '::' ||
+			/^0(:0)*(:1)?$/.test(host) ||
 			host.startsWith('fc') ||
 			host.startsWith('fd') ||
-			host.startsWith('fe80') ||
-			host.startsWith('::ffff:')
+			host.startsWith('fe8') ||
+			host.startsWith('fe9') ||
+			host.startsWith('fea') ||
+			host.startsWith('feb') ||
+			host.startsWith('::ffff:') ||
+			host.startsWith('0:0:0:0:0:ffff:')
 		);
 	}
+
 	return false;
 }
 

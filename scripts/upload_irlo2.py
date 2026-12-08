@@ -1,6 +1,7 @@
 import json
 import os
-import urllib.request
+
+import requests
 
 url = os.environ.get("PUBLIC_SUPABASE_URL", "").rstrip("/")
 key = (
@@ -24,10 +25,10 @@ def upload_storage(bucket, file_path, dest_name, content_type):
     h = dict(headers)
     h["Content-Type"] = content_type
     h["x-upsert"] = "true"
-    req = urllib.request.Request(dest_path, data=data, headers=h, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            print(f"Uploaded to {bucket}/{dest_name}: {resp.status}")
+        resp = requests.post(dest_path, data=data, headers=h, timeout=10)
+        resp.raise_for_status()
+        print(f"Uploaded to {bucket}/{dest_name}: {resp.status_code}")
     except Exception as e:
         print(f"Failed upload to {bucket}/{dest_name}: {e}")
 
@@ -42,10 +43,10 @@ def insert_painting():
     h["Content-Type"] = "application/json"
     h["Prefer"] = "resolution=merge-duplicates"
     data = json.dumps(row).encode("utf-8")
-    req = urllib.request.Request(f"{url}/rest/v1/paintings", data=data, headers=h, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            print(f"Upserted painting irloAbstract2: {resp.status}")
+        resp = requests.post(f"{url}/rest/v1/paintings", data=data, headers=h, timeout=10)
+        resp.raise_for_status()
+        print(f"Upserted painting irloAbstract2: {resp.status_code}")
     except Exception as e:
         print(f"Failed to upsert painting: {e}")
 

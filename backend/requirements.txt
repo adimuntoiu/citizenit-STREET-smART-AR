@@ -4,3 +4,4 @@ python-multipart>=0.0.17
 numpy>=2.0.0
 opencv-python-headless>=4.10.0
 pydantic-settings>=2.6.0
+requests>=2.32.4

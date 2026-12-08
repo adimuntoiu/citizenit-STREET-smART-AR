@@ -248,7 +248,7 @@ export const POST: RequestHandler = async ({ request }) => {
 				return json(result, { status: res.status });
 			} else {
 				const errText = await res.text();
-				console.error(`[api/recognize] Backend at ${candidate} returned ${res.status}:`, errText);
+				console.error('[api/recognize] Backend error:', { candidate, status: res.status, errText });
 				return json(
 					{
 						match: false,

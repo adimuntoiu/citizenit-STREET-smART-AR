@@ -3,7 +3,7 @@ FROM python:3.11-slim
 WORKDIR /app
 
 # Install system libs, Node.js 22 (for glTF-Transform + meshoptimizer), and KTX-Software (toktx)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     gnupg \
@@ -20,11 +20,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install Node model optimizer dependencies
 COPY optimizer/package.json ./optimizer/package.json
-RUN npm --prefix ./optimizer install --omit=dev --no-audit --no-fund
+RUN npm --prefix ./optimizer install --omit=dev --no-audit --no-fund \
+    && rm -rf /usr/lib/node_modules/npm /usr/lib/node_modules/corepack \
+              /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+              /usr/bin/npm /usr/bin/npx /usr/bin/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+              /root/.npm
 
-# Install Python CV & API dependencies
+# Install Python CV & API dependencies (upgrade setuptools/wheel first to clear bundled CVEs)
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip "setuptools>=82.0.0" "wheel>=0.46.2" \
+    && pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 

@@ -9,9 +9,10 @@ import struct
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from pathlib import Path
 from typing import Any
+
+import requests
 
 from .config import settings
 
@@ -232,13 +233,17 @@ def persist_optimized_model_to_supabase(
     def _upload_blob(filename: str, payload: bytes) -> str:
         storage_key = f"{prefix}/{filename}"
         dest_url = f"{base_url}/storage/v1/object/{bucket}/{storage_key}"
-        headers = _supabase_headers("model/gltf-binary")
-        headers["x-upsert"] = "true"
-        headers["Cache-Control"] = "public, max-age=31536000, immutable"
-        req = urllib.request.Request(dest_url, data=payload, headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=settings.supabase_timeout_s) as resp:
-            if resp.status not in (200, 201):
-                raise ModelOptimizationError(f"Storage upload failed ({resp.status})")
+        req_headers = _supabase_headers("model/gltf-binary")
+        req_headers["x-upsert"] = "true"
+        req_headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        resp = requests.post(
+            dest_url,
+            data=payload,
+            headers=req_headers,
+            timeout=settings.supabase_timeout_s,
+        )
+        if resp.status_code not in (200, 201):
+            raise ModelOptimizationError(f"Storage upload failed ({resp.status_code})")
         return f"{base_url}/storage/v1/object/public/{bucket}/{storage_key}"
 
     orig = result["original"]
@@ -274,18 +279,18 @@ def persist_optimized_model_to_supabase(
 
     headers = _supabase_headers("application/json")
     headers["Prefer"] = "return=representation"
-    req = urllib.request.Request(
-        f"{base_url}/rest/v1/model_assets",
-        data=json.dumps(row).encode("utf-8"),
-        headers=headers,
-        method="POST",
-    )
     asset_id = None
     try:
-        with urllib.request.urlopen(req, timeout=settings.supabase_timeout_s) as resp:
-            created = json.loads(resp.read().decode("utf-8"))
-            if isinstance(created, list) and created:
-                asset_id = created[0].get("id")
+        resp = requests.post(
+            f"{base_url}/rest/v1/model_assets",
+            data=json.dumps(row).encode("utf-8"),
+            headers=headers,
+            timeout=settings.supabase_timeout_s,
+        )
+        resp.raise_for_status()
+        created = resp.json()
+        if isinstance(created, list) and created:
+            asset_id = created[0].get("id")
     except Exception as exc:
         logger.warning("Failed to insert model_assets row: %s", exc)
 

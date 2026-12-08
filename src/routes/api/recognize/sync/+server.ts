@@ -88,12 +88,12 @@ export async function POST({ request, locals }: RequestEvent) {
 						catalogUpdated = true;
 					}
 				} catch (imgErr) {
-					console.warn(`[recognize/sync] Failed to save data URL for ${art.id}:`, imgErr);
+					console.warn('[recognize/sync] Failed to save data URL:', { id: art.id, err: imgErr });
 				}
 			} else if (art.image_path.startsWith('http://') || art.image_path.startsWith('https://')) {
 				// SSRF guard: https + public hosts only, no redirects, size-capped
 				if (!isSafeRemoteUrl(art.image_path)) {
-					console.warn(`[recognize/sync] Blocked unsafe image URL for ${safeId}`);
+					console.warn('[recognize/sync] Blocked unsafe image URL:', { safeId });
 					continue;
 				}
 				try {
@@ -111,7 +111,7 @@ export async function POST({ request, locals }: RequestEvent) {
 						}
 					}
 				} catch (fetchErr) {
-					console.warn(`[recognize/sync] Failed to fetch image URL for ${art.id}:`, fetchErr);
+					console.warn('[recognize/sync] Failed to fetch image URL:', { id: art.id, err: fetchErr });
 				}
 			} else if (!art.image_path.startsWith('/')) {
 				// Local catalog filename: strip any directory component (path traversal)

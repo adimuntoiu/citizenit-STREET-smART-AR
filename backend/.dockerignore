@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+optimizer/node_modules/
+optimizer/package-lock.json
+tests/
+.env
+.env.*
