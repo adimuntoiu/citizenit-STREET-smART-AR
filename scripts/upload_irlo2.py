@@ -2,8 +2,14 @@ import json
 import os
 import urllib.request
 
-url = os.environ.get("PUBLIC_SUPABASE_URL", "https://vznrfywqybmdtqbqtfyl.supabase.co").rstrip("/")
-key = os.environ.get("SUPABASE_SERVICE_KEY", "sb_secret_BFao3sKzpp7sheAlyvkXBQ_bHAYlwaS").strip()
+url = os.environ.get("PUBLIC_SUPABASE_URL", "").rstrip("/")
+key = (
+    os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+    or os.environ.get("SUPABASE_SERVICE_KEY")
+    or ""
+).strip()
+if not url or not key:
+    raise SystemExit("Set PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the environment.")
 
 headers = {
     "apikey": key,

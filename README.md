@@ -1,6 +1,6 @@
 # artizART (`pibcad`)
 
-**artizART** is an interactive Augmented Reality (AR) art scanner and 3D exhibition web application. Point a camera at physical paintings to recognize artworks in real time, project 6DoF-tracked 3D GLB models directly onto canvases, detect adjacent canvas pairs to unlock combined seam artworks, save discoveries to a personal collection, and upload new paintings with AI-powered 3D model generation.
+**artizART** is an interactive Augmented Reality (AR) art scanner and 3D exhibition web application. Point a camera at physical paintings to recognize artworks in real time, project 6DoF-tracked 3D GLB models directly onto canvases, detect adjacent canvas pairs to unlock combined seam artworks, save discoveries to a personal collection, and upload new paintings with prepared 3D `.glb` models.
 
 ---
 
@@ -9,7 +9,7 @@
 - **Real-Time Painting Recognition & 6DoF Tracking**: Uses a Python/OpenCV computer-vision backend (ASIFT/RootSIFT feature matching + homography + `solvePnP`) to simultaneously detect multiple paintings in a camera frame, supporting both rear and mirrored front cameras.
 - **Pair Seam Detection & Composite AR Models**: Evaluates the relative geometry and physical edge orientation (`A`, `B`, `C`, `D`) of two adjacent paintings (`irlo1` & `irlo2`) to trigger seamless combined 3D models (`seam-AA`, `seam-BB`, `seam-CC`, `seam-DD`).
 - **3D WebGL Rendering**: Renders normalized `.glb` 3D models anchored to canvas poses using Three.js, with smooth state transitions and cross-fading.
-- **Artist Studio & Meshy AI Integration**: Authenticated artists can upload new paintings and generate 3D `.glb` models from 2D artwork images via the Meshy AI API (`/artist`).
+- **Artist Studio**: Authenticated artists can upload new paintings and attach prepared `.glb` 3D models (`/artist`).
 - **Saved Collection**: Users can bookmark scanned artworks and inspect their saved 3D models in an interactive viewer (`/saved`).
 - **Live Calibration, HUD & Target Simulation**: Built-in AR diagnostics HUD, interactive 3D model calibration controls (scale, offset, rotation, wireframe, opacity), target compiler (`/compile`), and one-click target/pair simulations for testing without physical canvases.
 - **Motorized Dual-Painting Exhibition Stand**: Einsy RAMBo C++ firmware (`embedded_stand/motoare_x_y_z_lock.ino`) that drives two stepper motors with 12:1 planetary gearboxes and Hall-effect magnet sensors placed every 90° to automatically rotate and align both paintings across seam orientations.
@@ -24,7 +24,6 @@
 | **CV Backend** | Python 3.11+, FastAPI, Uvicorn, OpenCV (`opencv-python-headless`), NumPy, Pydantic Settings |
 | **Embedded Stand** | C++ (Arduino), Einsy RAMBo, `TMCStepper` (`TMC2130` over SPI), 12:1 Planetary Gearboxes, Hall-Effect Sensors |
 | **Auth & Storage** | Supabase (Auth, PostgreSQL, Storage buckets for paintings & 3D models) |
-| **3D Generation** | Meshy AI API |
 | **Testing** | Vitest, `svelte-check` |
 | **Deployment** | Vercel Multi-Services (`vercel.json`), Docker (`backend/Dockerfile`) |
 
@@ -60,17 +59,16 @@ pibcad/
 │   │   ├── manifest/           # Art manifest types & repository
 │   │   ├── recognition/        # Real-time scanner state & API client
 │   │   ├── seam/               # Pair seam geometry & pose projection
-│   │   ├── server/             # Meshy AI server integration
 │   │   ├── state/              # AR state machine (idle, single, loading, pair)
 │   │   └── supabase/           # Supabase client & auth helpers
 │   └── routes/
 │       ├── +page.svelte        # Main AR scanner experience
-│       ├── artist/             # Artist upload & 3D generation studio
+│       ├── artist/             # Artist upload & gallery studio
 │       ├── saved/              # User's saved artwork collection
 │       ├── login/              # Supabase authentication
 │       ├── compile/            # Target compiler UI
 │       ├── _dev/calibration/   # Calibration persistence endpoint
-│       └── api/                # SvelteKit API proxies (recognize, health, gallery, meshy)
+│       └── api/                # SvelteKit API proxies (recognize, health, gallery)
 ├── static/
 │   ├── demo/                   # Manifest, demo target images, and GLB models
 │   └── demo-targets/           # Printable calibration & pair target sheets
@@ -116,7 +114,6 @@ PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 
 # Server-only secrets
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-MESHY_API_KEY=your-meshy-api-key
 ```
 
 > **Note:** If Supabase is not configured or unreachable, the CV backend automatically falls back to the local painting catalog in `backend/data/paintings.json`.
@@ -155,8 +152,7 @@ npm run dev
 
 - `POST /api/recognize` — Proxies camera frames to the FastAPI CV backend (with local Python fallback) and returns detected painting IDs, canonical corners, snapped rotations, and 6DoF poses.
 - `GET /api/health` — Returns live frontend and backend health diagnostics.
-- `GET/POST /api/gallery` — Manages gallery artwork metadata.
-- `POST /api/meshy` — Initiates and polls Meshy AI 2D-to-3D model generation tasks.
+- `GET/POST /api/gallery` — Manages gallery artwork metadata and prepared `.glb`/image uploads.
 - `POST /_dev/calibration` — Persists 3D model calibration transforms into `static/demo/manifest.json` during development.
 
 ---
@@ -169,7 +165,7 @@ The repository includes a `vercel.json` configured for Vercel Multi-Services:
 - **`app`**: SvelteKit frontend bound to the backend service via `BACKEND_URL`.
 - **`backend`**: FastAPI service with entrypoint `app.main:app`.
 
-Set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `MESHY_API_KEY` in your Vercel project environment variables.
+Set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in your Vercel project environment variables.
 
 ### Docker (Backend)
 
@@ -217,7 +213,7 @@ After Motor X completes its 10-step startup sequence, Motors Y and Z run **concu
 ## Testing & Verification
 
 ```bash
-# Run unit tests (seam math, AR state machine, model normalization, Meshy service, etc.)
+# Run unit tests (seam math, AR state machine, model normalization, upload validation, etc.)
 npm test
 
 # Type-check Svelte and TypeScript

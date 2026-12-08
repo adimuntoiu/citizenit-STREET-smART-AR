@@ -44,8 +44,7 @@ describe('User Profile Metadata Extraction', () => {
 			username: user.raw_user_meta_data?.username || user.email.split('@')[0],
 			display_name: user.raw_user_meta_data?.display_name || user.email.split('@')[0].toUpperCase(),
 			role: 'artist',
-			approved: true,
-			meshy_daily_quota: 10
+			approved: true
 		};
 	}
 

@@ -9,7 +9,7 @@
 	} from '#lib/gallery/galleryService';
 	import {
 		validateImageFile,
-		validateModelFile,
+		validateGlbFile,
 		downscaleImage,
 		createThumbnail
 	} from '#lib/utils/imageProcessing';
@@ -18,7 +18,6 @@
 		compileArtworkTarget,
 		type TrackabilityMetrics
 	} from '#lib/targets/targetCompiler';
-	import MeshyGenerationModal from '#lib/components/MeshyGenerationModal.svelte';
 
 	interface FormArtwork {
 		id?: string;
@@ -100,23 +99,30 @@
 	let newArtModelPosterBlob = $state<Blob | null>(null);
 	let isGeneratingPoster = $state(false);
 
-	let meshyModalOpen = $state(false);
-	let meshyTargetIndex = $state<number | null>(null);
+	async function handleExistingArtworkModelSelect(e: Event, idx: number) {
+		const target = e.target as HTMLInputElement;
+		const file = target.files?.[0];
+		if (!file || !artworks[idx]) return;
 
-	function openMeshyModal(art: FormArtwork, idx: number) {
-		meshyTargetIndex = idx;
-		meshyModalOpen = true;
-	}
-
-	function handleMeshyAccept(result: { modelUrl: string; posterUrl: string }) {
-		if (meshyTargetIndex !== null && artworks[meshyTargetIndex]) {
-			artworks[meshyTargetIndex].model_path = result.modelUrl;
-			artworks[meshyTargetIndex].model_poster_path = result.posterUrl;
-			artworks[meshyTargetIndex].model_name = 'Meshy Generated';
-			artworks = [...artworks];
+		formError = null;
+		const val = await validateGlbFile(file);
+		if (!val.valid) {
+			formError = val.error || 'Invalid 3D model';
+			target.value = '';
+			return;
 		}
-		meshyModalOpen = false;
-		meshyTargetIndex = null;
+
+		let posterBlob: Blob | null = null;
+		try {
+			posterBlob = await generateModelPoster(file, 512, 512);
+		} catch (err) {
+			console.warn('Poster snapshot generation skipped:', err);
+		}
+
+		artworks[idx].model_file = file;
+		artworks[idx].model_poster_blob = posterBlob;
+		artworks[idx].model_name = file.name;
+		artworks = [...artworks];
 	}
 
 	let artworkFormError = $state<string | null>(null);
@@ -178,7 +184,7 @@
 		if (!file) return;
 
 		artworkFormError = null;
-		const val = validateModelFile(file);
+		const val = await validateGlbFile(file);
 		if (!val.valid) {
 			artworkFormError = val.error || 'Invalid 3D model';
 			target.value = '';
@@ -490,13 +496,17 @@
 									<span class="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/60">
 										2D Painting
 									</span>
-									<button
-										type="button"
-										onclick={() => openMeshyModal(art, idx)}
-										class="rounded-full bg-brand-purple/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-200 hover:bg-brand-purple/70 border border-brand-purple/50 transition-colors"
+									<label
+										class="cursor-pointer rounded-full bg-brand-purple/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-200 hover:bg-brand-purple/70 border border-brand-purple/50 transition-colors"
 									>
-										✦ Generate 3D
-									</button>
+										Upload .glb
+										<input
+											type="file"
+											accept=".glb"
+											onchange={(e) => handleExistingArtworkModelSelect(e, idx)}
+											class="hidden"
+										/>
+									</label>
 								{/if}
 
 								{#if art.trackability_score != null}
@@ -695,7 +705,7 @@
 					class="block w-full text-xs text-white/80 file:mr-3 file:rounded-xl file:border-0 file:bg-white/20 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white file:transition-colors hover:file:bg-white/30"
 				/>
 				<p class="mt-1 text-[11px] text-white/60">
-					Upload a .glb file or generate one with Meshy after adding the painting.
+					Upload a prepared binary glTF (.glb) file, max 25 MB.
 				</p>
 
 				{#if isGeneratingPoster}
@@ -753,21 +763,3 @@
 		</PillButton>
 	</div>
 </form>
-
-{#if meshyModalOpen && meshyTargetIndex !== null && artworks[meshyTargetIndex]}
-	<MeshyGenerationModal
-		isOpen={meshyModalOpen}
-		artworkTitle={artworks[meshyTargetIndex].title}
-		imageUrl={artworks[meshyTargetIndex].image_path}
-		artworkId={artworks[meshyTargetIndex].id}
-		onAccept={handleMeshyAccept}
-		onDiscard={() => {
-			meshyModalOpen = false;
-			meshyTargetIndex = null;
-		}}
-		onClose={() => {
-			meshyModalOpen = false;
-			meshyTargetIndex = null;
-		}}
-	/>
-{/if}

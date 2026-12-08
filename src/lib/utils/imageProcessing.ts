@@ -38,6 +38,13 @@ export function validateModelFile(file: File, maxMb = MAX_MODEL_SIZE_MB): Valida
 		};
 	}
 
+	if (file.size === 0) {
+		return {
+			valid: false,
+			error: '3D model file is empty.'
+		};
+	}
+
 	const maxBytes = maxMb * 1024 * 1024;
 	if (file.size > maxBytes) {
 		const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
@@ -48,6 +55,57 @@ export function validateModelFile(file: File, maxMb = MAX_MODEL_SIZE_MB): Valida
 	}
 
 	return { valid: true };
+}
+
+/**
+ * Validates the 12-byte binary glTF (.glb) header: magic "glTF", version 2,
+ * and declared byte length.
+ */
+export function validateGlbHeader(bytes: Uint8Array, fullByteLength?: number): ValidationResult {
+	if (bytes.byteLength < 12) {
+		return {
+			valid: false,
+			error: 'Invalid 3D model: file is too small to be a valid .glb.'
+		};
+	}
+
+	// "glTF" in little-endian ASCII: 0x67, 0x6C, 0x54, 0x46
+	if (bytes[0] !== 0x67 || bytes[1] !== 0x6c || bytes[2] !== 0x54 || bytes[3] !== 0x46) {
+		return {
+			valid: false,
+			error: 'Invalid 3D model: missing glTF binary header.'
+		};
+	}
+
+	const view = new DataView(bytes.buffer, bytes.byteOffset, 12);
+	const version = view.getUint32(4, true);
+	if (version !== 2) {
+		return {
+			valid: false,
+			error: `Unsupported glTF binary version (${version}). Only glTF 2.0 (.glb) is supported.`
+		};
+	}
+
+	const declaredLength = view.getUint32(8, true);
+	if (declaredLength < 12 || (fullByteLength !== undefined && declaredLength > fullByteLength)) {
+		return {
+			valid: false,
+			error: 'Invalid 3D model: corrupted .glb header length.'
+		};
+	}
+
+	return { valid: true };
+}
+
+/**
+ * Validates a prepared .glb upload for extension, size limit, and binary glTF 2.0 header.
+ */
+export async function validateGlbFile(file: File, maxMb = MAX_MODEL_SIZE_MB): Promise<ValidationResult> {
+	const basic = validateModelFile(file, maxMb);
+	if (!basic.valid) return basic;
+
+	const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+	return validateGlbHeader(header, file.size);
 }
 
 export function calculateDownscaleDimensions(

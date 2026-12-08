@@ -2,15 +2,36 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# Install system libs, Node.js 22 (for glTF-Transform + meshoptimizer), and KTX-Software (toktx)
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    gnupg \
     libgl1 \
     libglib2.0-0 \
+    && mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" > /etc/apt/sources.list.d/nodesource.list \
+    && apt-get update && apt-get install -y --no-install-recommends nodejs \
+    && (curl -fsSL -o /tmp/ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.3.2/KTX-Software-4.3.2-Linux-x86_64.deb \
+        && dpkg -i /tmp/ktx.deb || apt-get install -f -y --no-install-recommends) \
+    && rm -f /tmp/ktx.deb \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Node model optimizer dependencies
+COPY optimizer/package.json ./optimizer/package.json
+RUN npm --prefix ./optimizer install --omit=dev --no-audit --no-fund
+
+# Install Python CV & API dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
+
+# Run as unprivileged user
+RUN useradd --create-home --shell /bin/sh appuser \
+    && chown -R appuser:appuser /app
+USER appuser
 
 ENV PORT=8000
 EXPOSE 8000

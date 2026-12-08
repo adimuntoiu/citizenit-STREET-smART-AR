@@ -8,7 +8,7 @@ export interface GalleryArtwork {
 	thumb_path?: string | null;
 	model_path?: string | null;
 	model_poster_path?: string | null;
-	model_source?: 'uploaded' | 'meshy' | null;
+	model_source?: string | null;
 	target_path?: string | null;
 	trackability_score?: number | null;
 	sort_order?: number;
@@ -390,7 +390,7 @@ export const galleryService = {
 				artworks: params.artworks.map((a, idx) => ({
 					...a,
 					id: a.id || `art-${Date.now()}-${idx}`,
-					model_source: a.model_source || (a.model_path ? 'uploaded' : null),
+					model_source: a.model_path ? 'uploaded' : null,
 					target_path: a.target_path ?? null,
 					trackability_score: a.trackability_score ?? null,
 					sort_order: idx
@@ -440,7 +440,7 @@ export const galleryService = {
 				thumb_path: a.thumb_path,
 				model_path: a.model_path,
 				model_poster_path: a.model_poster_path,
-				model_source: a.model_source || (a.model_path ? 'uploaded' : null),
+				model_source: a.model_path ? 'uploaded' : null,
 				target_path: a.target_path ?? null,
 				trackability_score: a.trackability_score ?? null,
 				sort_order: idx

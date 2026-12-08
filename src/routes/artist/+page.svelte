@@ -4,12 +4,13 @@
 	import Logo from '#lib/components/Logo.svelte';
 	import PillButton from '#lib/components/PillButton.svelte';
 	import GalleryCarouselCard from '#lib/components/GalleryCarouselCard.svelte';
-	import MeshyGenerationModal from '#lib/components/MeshyGenerationModal.svelte';
 	import {
 		galleryService,
 		type GalleryWithArtworks,
 		type GalleryArtwork
 	} from '#lib/gallery/galleryService';
+	import { validateGlbFile } from '#lib/utils/imageProcessing';
+	import { generateModelPoster } from '#lib/3d/modelPoster';
 	import { getSupabaseBrowserClient } from '#lib/supabase/client';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -29,44 +30,87 @@
 	let galleryToDelete = $state<GalleryWithArtworks | null>(null);
 	let isDeleting = $state(false);
 
-	let meshyModalOpen = $state(false);
-	let meshyArtwork = $state<GalleryArtwork | null>(null);
-	let meshyGallery = $state<GalleryWithArtworks | null>(null);
+	let modelInputEl = $state<HTMLInputElement | null>(null);
+	let uploadTarget = $state<{ artwork: GalleryArtwork; gallery: GalleryWithArtworks } | null>(null);
+	let isUploadingModel = $state(false);
+	let uploadError = $state<string | null>(null);
 
-	function handleGenerate3D(artwork: GalleryArtwork, gallery: GalleryWithArtworks) {
-		meshyArtwork = artwork;
-		meshyGallery = gallery;
-		meshyModalOpen = true;
+	function handleUploadModel(artwork: GalleryArtwork, gallery: GalleryWithArtworks) {
+		uploadTarget = { artwork, gallery };
+		uploadError = null;
+		if (modelInputEl) {
+			modelInputEl.value = '';
+			modelInputEl.click();
+		}
 	}
 
-	async function handleMeshyAccept(result: { modelUrl: string; posterUrl: string }) {
-		if (meshyArtwork && meshyGallery) {
-			const updatedArtworks = meshyGallery.artworks.map((a) => {
-				if (a.id === meshyArtwork?.id || a.title === meshyArtwork?.title) {
+	async function handleModelFileChange(e: Event) {
+		const target = e.target as HTMLInputElement;
+		const file = target.files?.[0];
+		const currentTarget = uploadTarget;
+		if (!file || !currentTarget) return;
+
+		uploadError = null;
+		const validation = await validateGlbFile(file);
+		if (!validation.valid) {
+			uploadError = validation.error || 'Invalid 3D model file.';
+			target.value = '';
+			uploadTarget = null;
+			return;
+		}
+
+		isUploadingModel = true;
+		try {
+			const ts = Date.now();
+			const modelPath = await galleryService.uploadStorageFile(
+				'models',
+				`${ownerId}/${ts}_model.glb`,
+				file
+			);
+
+			let posterPath = currentTarget.artwork.model_poster_path || null;
+			try {
+				const posterBlob = await generateModelPoster(file, 512, 512);
+				if (posterBlob) {
+					posterPath = await galleryService.uploadStorageFile(
+						'artwork-images',
+						`${ownerId}/${ts}_poster.jpg`,
+						posterBlob
+					);
+				}
+			} catch (posterErr) {
+				console.warn('Poster snapshot generation skipped:', posterErr);
+			}
+
+			const updatedArtworks = currentTarget.gallery.artworks.map((a) => {
+				if (a.id === currentTarget.artwork.id || a.title === currentTarget.artwork.title) {
 					return {
 						...a,
-						model_path: result.modelUrl,
-						model_poster_path: result.posterUrl,
-						model_source: 'meshy' as const
+						model_path: modelPath,
+						model_poster_path: posterPath,
+						model_source: 'uploaded' as const
 					};
 				}
 				return a;
 			});
 
 			await galleryService.saveGallery({
-				id: meshyGallery.id,
+				id: currentTarget.gallery.id,
 				owner_id: ownerId,
-				title: meshyGallery.title,
-				description: meshyGallery.description || '',
-				status: meshyGallery.status,
+				title: currentTarget.gallery.title,
+				description: currentTarget.gallery.description || '',
+				status: currentTarget.gallery.status,
 				artworks: updatedArtworks
 			});
 
 			await loadGalleries();
+		} catch (err: unknown) {
+			uploadError = err instanceof Error ? err.message : 'Failed to upload .glb model.';
+		} finally {
+			isUploadingModel = false;
+			uploadTarget = null;
+			target.value = '';
 		}
-		meshyModalOpen = false;
-		meshyArtwork = null;
-		meshyGallery = null;
 	}
 
 	async function loadGalleries() {
@@ -167,6 +211,30 @@
 
 		<!-- Galleries Column (Latest First, Scrollable) -->
 		<div class="mt-6 flex w-full flex-col gap-6 pb-12">
+			{#if uploadError}
+				<div
+					class="flex items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/20 px-4 py-3 text-xs text-rose-100"
+					role="alert"
+				>
+					<span>{uploadError}</span>
+					<button
+						type="button"
+						onclick={() => (uploadError = null)}
+						class="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold hover:bg-white/20"
+					>
+						Dismiss
+					</button>
+				</div>
+			{/if}
+			{#if isUploadingModel}
+				<div class="flex items-center justify-center gap-2 rounded-2xl bg-white/10 px-4 py-3 text-xs text-white backdrop-blur-md">
+					<svg class="h-4 w-4 animate-spin text-brand-purple" fill="none" viewBox="0 0 24 24">
+						<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+						<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+					</svg>
+					<span>Uploading prepared .glb model...</span>
+				</div>
+			{/if}
 			{#if loading}
 				<div class="flex flex-col items-center justify-center py-16 text-white">
 					<svg class="h-8 w-8 animate-spin text-brand-purple" fill="none" viewBox="0 0 24 24">
@@ -199,7 +267,7 @@
 						{gallery}
 						onEdit={() => goto(`/artist/galleries/${gallery.id}/edit`)}
 						onDelete={() => confirmDelete(gallery)}
-						onGenerate3D={handleGenerate3D}
+						onUploadModel={handleUploadModel}
 					/>
 				{/each}
 			{/if}
@@ -244,22 +312,10 @@
 	</div>
 {/if}
 
-{#if meshyModalOpen && meshyArtwork}
-	<MeshyGenerationModal
-		isOpen={meshyModalOpen}
-		artworkTitle={meshyArtwork.title}
-		imageUrl={meshyArtwork.image_path}
-		artworkId={meshyArtwork.id}
-		onAccept={handleMeshyAccept}
-		onDiscard={() => {
-			meshyModalOpen = false;
-			meshyArtwork = null;
-			meshyGallery = null;
-		}}
-		onClose={() => {
-			meshyModalOpen = false;
-			meshyArtwork = null;
-			meshyGallery = null;
-		}}
-	/>
-{/if}
+<input
+	bind:this={modelInputEl}
+	type="file"
+	accept=".glb"
+	onchange={handleModelFileChange}
+	class="hidden"
+/>

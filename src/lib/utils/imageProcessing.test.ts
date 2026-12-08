@@ -2,10 +2,25 @@ import { describe, it, expect } from 'vitest';
 import {
 	validateImageFile,
 	validateModelFile,
+	validateGlbHeader,
+	validateGlbFile,
 	calculateDownscaleDimensions,
 	MAX_IMAGE_SIZE_MB,
 	MAX_MODEL_SIZE_MB
 } from './imageProcessing';
+
+function makeGlbBytes(declaredLength = 24, version = 2): Uint8Array {
+	const buf = new ArrayBuffer(24);
+	const view = new DataView(buf);
+	// "glTF"
+	view.setUint8(0, 0x67);
+	view.setUint8(1, 0x6c);
+	view.setUint8(2, 0x54);
+	view.setUint8(3, 0x46);
+	view.setUint32(4, version, true);
+	view.setUint32(8, declaredLength, true);
+	return new Uint8Array(buf);
+}
 
 describe('imageProcessing validation', () => {
 	it('accepts valid JPEG, PNG, and WebP files under 10MB', () => {
@@ -55,6 +70,62 @@ describe('imageProcessing validation', () => {
 		const res = validateModelFile(largeModel, MAX_MODEL_SIZE_MB);
 		expect(res.valid).toBe(false);
 		expect(res.error).toContain('exceeds maximum allowed limit');
+	});
+
+	it('rejects empty model files', () => {
+		const empty = new File([], 'empty.glb', { type: 'model/gltf-binary' });
+		const res = validateModelFile(empty);
+		expect(res.valid).toBe(false);
+		expect(res.error).toContain('empty');
+	});
+});
+
+describe('GLB binary header validation', () => {
+	it('accepts valid glTF 2.0 binary headers', () => {
+		const bytes = makeGlbBytes(24, 2);
+		expect(validateGlbHeader(bytes, 24).valid).toBe(true);
+	});
+
+	it('rejects buffers shorter than 12 bytes', () => {
+		const res = validateGlbHeader(new Uint8Array(8));
+		expect(res.valid).toBe(false);
+		expect(res.error).toContain('too small');
+	});
+
+	it('rejects non-glTF magic bytes', () => {
+		const bytes = new TextEncoder().encode('NOT_A_GLB_FILE_DATA');
+		const res = validateGlbHeader(bytes, bytes.byteLength);
+		expect(res.valid).toBe(false);
+		expect(res.error).toContain('missing glTF binary header');
+	});
+
+	it('rejects unsupported glTF binary versions', () => {
+		const bytes = makeGlbBytes(24, 1);
+		const res = validateGlbHeader(bytes, 24);
+		expect(res.valid).toBe(false);
+		expect(res.error).toContain('Unsupported glTF binary version');
+	});
+
+	it('rejects corrupted header lengths exceeding file size', () => {
+		const bytes = makeGlbBytes(1024, 2);
+		const res = validateGlbHeader(bytes, 24);
+		expect(res.valid).toBe(false);
+		expect(res.error).toContain('corrupted');
+	});
+
+	it('validates a File via validateGlbFile and rejects spoofed .glb text files', async () => {
+		const validBytes = makeGlbBytes(24, 2);
+		const validFile = new File([validBytes.buffer as ArrayBuffer], 'sculpture.glb', {
+			type: 'model/gltf-binary'
+		});
+		expect((await validateGlbFile(validFile)).valid).toBe(true);
+
+		const spoofed = new File(['plain text pretending to be glb'], 'fake.glb', {
+			type: 'model/gltf-binary'
+		});
+		const spoofRes = await validateGlbFile(spoofed);
+		expect(spoofRes.valid).toBe(false);
+		expect(spoofRes.error).toContain('missing glTF binary header');
 	});
 });
 

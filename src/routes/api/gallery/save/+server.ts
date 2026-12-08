@@ -12,11 +12,14 @@ import { createClient } from '@supabase/supabase-js';
 const DEFAULT_ARTIST_PROFILE_ID = '8f83f2d0-e1bd-4dd8-b760-5c648413b952';
 
 function getAdminClient() {
-	const url = process.env.PUBLIC_SUPABASE_URL || 'https://vznrfywqybmdtqbqtfyl.supabase.co';
+	const url = process.env.PUBLIC_SUPABASE_URL;
 	const serviceKey =
+		process.env.SUPABASE_SERVICE_ROLE_KEY ||
 		process.env.SUPABASE_SERVICE_KEY ||
-		process.env.SUPABASE_SECKEY ||
-		'sb_secret_BFao3sKzpp7sheAlyvkXBQ_bHAYlwaS';
+		process.env.SUPABASE_SECKEY;
+	if (!url || !serviceKey) {
+		return null;
+	}
 	return createClient(url, serviceKey);
 }
 
@@ -42,6 +45,12 @@ export async function POST({ request, locals, fetch }: RequestEvent) {
 					: DEFAULT_ARTIST_PROFILE_ID;
 
 		const supabase = getAdminClient();
+		if (!supabase) {
+			return json(
+				{ ok: false, error: 'Database service is not configured on the server.' },
+				{ status: 503 }
+			);
+		}
 		const galleryId = id && isValidUuid(id) ? id : crypto.randomUUID();
 
 		// 1. Ensure profile exists in public.profiles for effectiveOwnerId
@@ -91,7 +100,7 @@ export async function POST({ request, locals, fetch }: RequestEvent) {
 			thumb_path: a.thumb_path || a.image_path || '',
 			model_path: a.model_path || null,
 			model_poster_path: a.model_poster_path || null,
-			model_source: a.model_source || (a.model_path ? 'uploaded' : null),
+			model_source: a.model_path ? 'uploaded' : null,
 			target_path: a.target_path ?? null,
 			trackability_score: a.trackability_score ?? null,
 			sort_order: typeof a.sort_order === 'number' ? a.sort_order : idx

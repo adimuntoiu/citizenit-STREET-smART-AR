@@ -33,3 +33,11 @@ backend/.venv/
 backend/data/models/
 data/models/
 static/models/irlo1/
+
+# AI agent & planning docs
+AGENTS.md
+PHASES.md
+CLAUDE.md
+GEMINI.md
+docs/meshy-removal.md
+docs/model-size-report.md

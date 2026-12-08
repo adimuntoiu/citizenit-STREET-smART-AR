@@ -7,10 +7,10 @@
 		gallery: GalleryWithArtworks;
 		onEdit?: (gallery: GalleryWithArtworks) => void;
 		onDelete?: (gallery: GalleryWithArtworks) => void;
-		onGenerate3D?: (artwork: GalleryArtwork, gallery: GalleryWithArtworks) => void;
+		onUploadModel?: (artwork: GalleryArtwork, gallery: GalleryWithArtworks) => void;
 	}
 
-	let { gallery, onEdit, onDelete, onGenerate3D }: Props = $props();
+	let { gallery, onEdit, onDelete, onUploadModel }: Props = $props();
 
 	let activeSlideIndex = $state(0);
 
@@ -118,16 +118,16 @@
 								alt={art.title}
 								class="max-h-[90%] max-w-[90%] rounded-xl object-contain shadow-md"
 							/>
-							{#if onGenerate3D}
+							{#if onUploadModel}
 								<button
 									type="button"
-									onclick={() => onGenerate3D?.(art, gallery)}
+									onclick={() => onUploadModel?.(art, gallery)}
 									class="absolute bottom-3 flex items-center gap-1.5 rounded-full bg-brand-purple/90 px-3 py-1 text-[11px] font-semibold text-white shadow backdrop-blur-md transition-all hover:bg-brand-purple active:scale-95 cursor-pointer"
 								>
 									<svg class="h-3.5 w-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5" />
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
 									</svg>
-									<span>Generate 3D</span>
+									<span>Upload .glb</span>
 								</button>
 							{/if}
 						{/if}

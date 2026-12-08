@@ -23,16 +23,29 @@ class Settings(BaseSettings):
     supabase_url: str = Field(
         default="", validation_alias=AliasChoices("SUPABASE_URL", "PUBLIC_SUPABASE_URL")
     )
-    # Accepts SUPABASE_SERVICE_KEY, SUPABASE_SECKEY, or anon key fallback
+    # Accepts SUPABASE_SERVICE_ROLE_KEY, SUPABASE_SERVICE_KEY, SUPABASE_SECKEY, or anon key fallback
     supabase_service_key: str = Field(
         default="",
         validation_alias=AliasChoices(
-            "SUPABASE_SERVICE_KEY", "SUPABASE_SECKEY", "PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_KEY"
+            "SUPABASE_SERVICE_ROLE_KEY",
+            "SUPABASE_SERVICE_KEY",
+            "SUPABASE_SECKEY",
+            "PUBLIC_SUPABASE_ANON_KEY",
+            "SUPABASE_KEY",
         ),
     )
     supabase_bucket: str = "paintings"
+    supabase_models_bucket: str = "models"
     supabase_table: str = "paintings"
     supabase_timeout_s: float = 10.0
+
+    # Phase 2 upload & sandboxed model optimization limits
+    model_max_upload_mb: int = 200
+    frame_max_upload_mb: int = 10
+    optimizer_cpu_limit_s: int = 120
+    optimizer_memory_limit_mb: int = 2048
+    optimizer_timeout_s: int = 180
+    optimize_rate_limit_per_min: int = 10
 
     model_config = SettingsConfigDict(
         env_file=[BASE_DIR / ".env", BASE_DIR.parent / ".env"],
