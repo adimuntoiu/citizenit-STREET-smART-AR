@@ -1,5 +1,9 @@
 <script module lang="ts">
 	import type { ModelBoundsReport } from './modelNormalization';
+	import type {
+		LandmarkAlignmentDiagnostics,
+		ModelAlignmentMode
+	} from './landmarkAlignment';
 
 	export type CalibrationGestureMode = 'rotate' | 'roll' | 'move';
 
@@ -37,6 +41,7 @@
 		models: Record<string, ModelBoundsReport>;
 		modelLoads: ModelLoadInfo[];
 		planes: Record<string, PlaneMeasurement>;
+		landmarks: Record<string, LandmarkAlignmentDiagnostics>;
 		activeSeam: SeamDiagnostics | null;
 		allSeams: SeamDiagnostics[];
 	}
@@ -48,9 +53,14 @@
 	import type { Point, Pose6DoF } from '#lib/types';
 	import type { TrackedPainting } from '#lib/recognition/scanner.svelte';
 	import type { ArtManifest, ModelSpec, SeamRule } from '../manifest/types';
-	import { resolveCanvasConfig } from '../manifest/repository';
+	import { getCanvasAspectHW, resolveCanvasConfig } from '../manifest/repository';
 	import type { ARMachineState } from '../state/arStateMachine';
-	import { updatePlacementOnRoot } from './modelNormalization';
+	import { updatePlacementOnRoot, type Vec3Tuple } from './modelNormalization';
+	import {
+		applyLandmarkMatrixOnRoot,
+		evaluatePhotoModeLandmarks,
+		solveLandmarkAlignment
+	} from './landmarkAlignment';
 	import { loadModel3D, resolveModelUrl, getModelLoadInfos, type ModelLoadInfo } from './modelLoader';
 	import {
 		evaluateAllPairSeams,
@@ -82,6 +92,7 @@
 		calibrationWireframe?: boolean;
 		calibrationOpacity?: number;
 		calibrationGestureMode?: CalibrationGestureMode;
+		alignmentMode?: ModelAlignmentMode;
 		onFpsUpdate?: (fps: number) => void;
 		onFrameTick?: (nowMs: number) => void;
 		onDiagnosticsUpdate?: (diag: ARDiagnostics) => void;
@@ -111,6 +122,7 @@
 		calibrationWireframe = false,
 		calibrationOpacity = 1,
 		calibrationGestureMode = 'rotate',
+		alignmentMode = 'photo',
 		onFpsUpdate,
 		onFrameTick,
 		onDiagnosticsUpdate,
@@ -446,6 +458,58 @@
 		});
 	}
 
+	function syncInstanceAlignment(
+		inst: PaintingInstance,
+		canonId: string,
+		spec: Partial<ModelSpec> | null | undefined,
+		useCalibration: boolean
+	): LandmarkAlignmentDiagnostics | null {
+		if (!inst.currentMesh) return null;
+		const cfg = manifest ? resolveCanvasConfig(manifest, canonId) : null;
+		const hasLandmarks = Boolean(cfg?.landmarks && cfg.landmarks.length >= 4 && cfg?.imageSize);
+
+		if (hasLandmarks && cfg?.landmarks && cfg.imageSize) {
+			const liveZ = inst.hasTarget ? Math.max(0.8, -inst.targetPos.z) : 2.2;
+			const rawMin = inst.currentMesh.userData.rawMin as Vec3Tuple | undefined;
+			const photoEval = evaluatePhotoModeLandmarks({
+				root: inst.currentMesh,
+				spec: spec ?? cfg.singleModel,
+				imageSize: cfg.imageSize,
+				landmarks: cfg.landmarks,
+				axisConvention: cfg.landmarkAxisConvention,
+				cameraDistance: liveZ
+			});
+			const landmarkSol = solveLandmarkAlignment({
+				imageSize: cfg.imageSize,
+				landmarks: cfg.landmarks,
+				axisConvention: cfg.landmarkAxisConvention,
+				rawMin,
+				cameraDistance: liveZ
+			});
+
+			const useLandmarks = !useCalibration && alignmentMode === 'landmarks';
+			if (useLandmarks) {
+				applyLandmarkMatrixOnRoot(inst.currentMesh, landmarkSol.matrix);
+			} else {
+				updatePlacementOnRoot(inst.currentMesh, spec ?? cfg.singleModel);
+			}
+
+			return {
+				mode: useLandmarks ? 'landmarks' : 'photo',
+				landmarkCount: cfg.landmarks.length,
+				photoRmsePx: photoEval.rmsePx,
+				landmarkRmsePx: landmarkSol.rmsePx,
+				activeRmsePx: useLandmarks ? landmarkSol.rmsePx : photoEval.rmsePx,
+				points: useLandmarks ? landmarkSol.points : photoEval.points
+			};
+		}
+
+		if (spec) {
+			updatePlacementOnRoot(inst.currentMesh, spec);
+		}
+		return null;
+	}
+
 	function setInstanceMesh(inst: PaintingInstance, mesh: THREE.Group, signature: string) {
 		if (inst.previousMesh) {
 			inst.root.remove(inst.previousMesh);
@@ -457,9 +521,8 @@
 		inst.currentMesh = mesh;
 		inst.loadedSignature = signature;
 		inst.root.add(mesh);
-		if (inst.activeSpec) {
-			updatePlacementOnRoot(mesh, inst.activeSpec);
-		}
+		const canonId = (manifest ? resolveCanvasConfig(manifest, inst.key)?.id : null) ?? inst.key;
+		syncInstanceAlignment(inst, canonId, inst.activeSpec, calibrationMode);
 	}
 
 	function syncInstanceCrossFade(
@@ -495,9 +558,7 @@
 
 		inst.activeSpec = spec ?? null;
 		if (inst.currentMesh && inst.loadedSignature === sig) {
-			if (inst.activeSpec) {
-				updatePlacementOnRoot(inst.currentMesh, inst.activeSpec);
-			}
+			syncInstanceAlignment(inst, canonicalId, inst.activeSpec, calibrationMode);
 			return;
 		}
 		if (inst.loading) return;
@@ -595,6 +656,7 @@
 		const _calMode = calibrationMode;
 		const _calId = calibrationTargetId;
 		const _calSpec = calibrationSpec;
+		const _alignMode = alignmentMode;
 		const _manifest = manifest;
 		const _targets = targetList;
 		const _userModel = userModel;
@@ -851,10 +913,16 @@
 
 			const projectedPoses: PaintingPoseFrame[] = [];
 			const planeMap: Record<string, PlaneMeasurement> = {};
+			const landmarkDiagMap: Record<string, LandmarkAlignmentDiagnostics> = {};
 
 			for (const t of targetList) {
 				const inst = instances.get(t.id);
 				if (!inst) continue;
+
+				const cfg = manifest ? resolveCanvasConfig(manifest, t.canonicalId) : null;
+				const aspectHW = getCanvasAspectHW(cfg);
+				inst.hologram.group.scale.y = aspectHW;
+				inst.canvasGuide.scale.y = aspectHW;
 
 				const projected = computeCanvasPoseFromCorners(
 					t.canonicalId,
@@ -864,7 +932,8 @@
 					width,
 					height,
 					t.pose,
-					V_FOV_DEG
+					V_FOV_DEG,
+					aspectHW
 				);
 				if (projected) {
 					inst.targetPos.copy(projected.screenPosition);
@@ -1019,6 +1088,15 @@
 					}
 
 					const wf = Boolean(calibrationMode && isCalThisSingle && calibrationWireframe);
+					const lmDiag = syncInstanceAlignment(
+						inst,
+						canonId,
+						isCalThisSingle ? calInfo?.spec : inst.activeSpec,
+						Boolean(calibrationMode && isCalThisSingle)
+					);
+					if (lmDiag) {
+						landmarkDiagMap[canonId] = lmDiag;
+					}
 					syncInstanceCrossFade(inst, instAlpha, wf, !calibrationMode && !isPairedAway);
 					if (inst.currentMesh) {
 						syncModelBoxGuide(
@@ -1167,6 +1245,7 @@
 					models,
 					modelLoads: getModelLoadInfos(),
 					planes: planeMap,
+					landmarks: landmarkDiagMap,
 					activeSeam: activeSeam ? toSeamDiag(activeSeam) : null,
 					allSeams: allSeams.map(toSeamDiag)
 				});

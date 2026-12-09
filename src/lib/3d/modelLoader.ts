@@ -315,6 +315,7 @@ export async function resolveModelUrl(paintingId: string, customUrl?: string | n
 	}
 
 	const candidates = [
+		`/demo/models/${paintingId}.glb`,
 		`/demo/models/${paintingId}_single.glb`,
 		`/models/${paintingId}.obj`,
 		`/models/model.obj`,

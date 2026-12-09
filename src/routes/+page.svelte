@@ -9,9 +9,11 @@
 	} from '#lib/3d/ModelARCanvas.svelte';
 	import Model3DModal from '#lib/3d/Model3DModal.svelte';
 	import { formatBytes, preloadManifestModels, preloadPairModels } from '#lib/3d/modelLoader';
+	import type { ModelAlignmentMode } from '#lib/3d/landmarkAlignment';
 	import { composeCalibrationRotation } from '#lib/3d/modelNormalization';
 	import {
 		StaticManifestRepository,
+		getCanvasAspectHW,
 		getRotatedEdgeLabels,
 		normalizeModelSpec,
 		resolveCanvasConfig
@@ -54,6 +56,8 @@
 
 	let show3DOverlay = $state(true);
 	let showDebugHud = $state(false);
+	let alignmentMode = $state<ModelAlignmentMode>('photo');
+	let showLandmarkPins = $state(true);
 	let arDiagnostics = $state<ARDiagnostics | null>(null);
 	let selectedPainting = $state<TrackedPainting | null>(null);
 	let uploadedModel = $state<THREE.Group | null>(null);
@@ -72,11 +76,40 @@
 	let calibrationStatus = $state<string | null>(null);
 	let lastGestureUndoAt = 0;
 
+	const effectiveVideoWidth = $derived(videoWidth || 640);
+	const effectiveVideoHeight = $derived(videoHeight || 480);
+
+	const simBackdrop = $derived.by(() => {
+		if (!scanner.isSimulating || scanner.paintings.length !== 1 || !boxWidth || !boxHeight) {
+			return null;
+		}
+		const p = scanner.paintings[0];
+		if (!p || p.corners.length !== 4) return null;
+		const cfg = manifest ? resolveCanvasConfig(manifest, p.id) : null;
+		const imageUrl = cfg?.imageTargetUrl;
+		if (!imageUrl) return null;
+		const scale = Math.max(boxWidth / effectiveVideoWidth, boxHeight / effectiveVideoHeight);
+		const offsetX = (effectiveVideoWidth * scale - boxWidth) / 2;
+		const offsetY = (effectiveVideoHeight * scale - boxHeight) / 2;
+		const tlx = p.corners[0].x * effectiveVideoWidth * scale - offsetX;
+		const tly = p.corners[0].y * effectiveVideoHeight * scale - offsetY;
+		const brx = p.corners[2].x * effectiveVideoWidth * scale - offsetX;
+		const bry = p.corners[2].y * effectiveVideoHeight * scale - offsetY;
+		return {
+			imageUrl,
+			left: tlx,
+			top: tly,
+			width: Math.max(1, brx - tlx),
+			height: Math.max(1, bry - tly)
+		};
+	});
+
 	const running = $derived(
 		scanner.status === 'scanning' ||
 			scanner.status === 'detected' ||
 			scanner.status === 'recognized' ||
-			scanner.status === 'backend_unreachable'
+			scanner.status === 'backend_unreachable' ||
+			scanner.paintings.length > 0
 	);
 
 	const calibrationTargets = $derived.by(() => {
@@ -300,6 +333,7 @@
 		if (manifest && paintingsToEval.length >= 2) {
 			const poseFrames: PaintingPoseFrame[] = [];
 			for (const p of paintingsToEval) {
+				const cfg = manifest ? resolveCanvasConfig(manifest, p.id) : null;
 				const proj = computeCanvasPoseFromCorners(
 					canonicalizeId(p.id),
 					p.corners,
@@ -307,7 +341,9 @@
 					effectiveVH,
 					effectiveBW,
 					effectiveBH,
-					p.pose
+					p.pose,
+					50,
+					getCanvasAspectHW(cfg)
 				);
 				if (proj) {
 					poseFrames.push({
@@ -484,14 +520,26 @@
 		<track kind="captions" />
 	</video>
 
+	<!-- Simulated Target Photo Backdrop (only visible during dev simulation) -->
+	{#if simBackdrop}
+		<img
+			src={simBackdrop.imageUrl}
+			alt="Simulated target"
+			class="pointer-events-none absolute z-0 object-fill"
+			style="left: {simBackdrop.left}px; top: {simBackdrop.top}px; width: {simBackdrop.width}px; height: {simBackdrop.height}px;"
+		/>
+	{/if}
+
 	<!-- 2D Corner + Oriented Edge Tracking Overlay (A/B/C/D rotates physically with artwork) -->
 	<CornerOverlay
 		paintings={scanner.paintings}
 		corners={scanner.corners}
 		{manifest}
 		activeSeam={arDiagnostics?.activeSeam ?? null}
-		{videoWidth}
-		{videoHeight}
+		landmarks={arDiagnostics?.landmarks}
+		{showLandmarkPins}
+		videoWidth={effectiveVideoWidth}
+		videoHeight={effectiveVideoHeight}
 		width={boxWidth}
 		height={boxHeight}
 	/>
@@ -511,8 +559,8 @@
 				: arSnapshot.state}
 			generatingProgress={arSnapshot.generatingProgress}
 			crossFadeAlpha={isDev && calibrationMode ? 1 : arSnapshot.crossFadeAlpha}
-			{videoWidth}
-			{videoHeight}
+			videoWidth={effectiveVideoWidth}
+			videoHeight={effectiveVideoHeight}
 			width={boxWidth}
 			height={boxHeight}
 			userModel={uploadedModel}
@@ -523,6 +571,7 @@
 			calibrationWireframe={isDev ? calibrationWireframe : false}
 			calibrationOpacity={isDev ? calibrationOpacity : 1}
 			calibrationGestureMode={isDev ? calibrationGestureMode : 'rotate'}
+			{alignmentMode}
 			onFpsUpdate={(fps) => (renderFps = fps)}
 			onFrameTick={handleFrameTick}
 			onDiagnosticsUpdate={(diag) => (arDiagnostics = diag)}
@@ -825,6 +874,37 @@
 					</div>
 				{/if}
 
+				{#if arDiagnostics && Object.keys(arDiagnostics.landmarks ?? {}).length > 0}
+					<div class="mt-2 space-y-1.5 border-t border-white/10 pt-2">
+						<div class="flex items-center justify-between">
+							<span class="text-[10px] font-bold text-amber-300 uppercase">Alignment Mode</span>
+							<span class="text-[10px] text-zinc-400">
+								{alignmentMode === 'landmarks' ? 'Coord + Pixel' : 'Photo Fit'}
+							</span>
+						</div>
+						{#each Object.entries(arDiagnostics.landmarks) as [lmId, lm] (lmId)}
+							<div class="rounded-xl border border-white/10 bg-zinc-900/80 p-2 text-[10px]">
+								<div class="flex items-center justify-between">
+									<span class="font-bold text-white">{lmId}</span>
+									<span class="text-zinc-400">{lm.landmarkCount} pts</span>
+								</div>
+								<div class="mt-0.5 flex items-center justify-between text-zinc-300">
+									<span>Photo Fit RMSE:</span>
+									<span class={lm.mode === 'photo' ? 'font-bold text-emerald-300' : ''}>
+										{lm.photoRmsePx.toFixed(1)} px
+									</span>
+								</div>
+								<div class="flex items-center justify-between text-zinc-300">
+									<span>Coord+Pixel RMSE:</span>
+									<span class={lm.mode === 'landmarks' ? 'font-bold text-cyan-300' : ''}>
+										{lm.landmarkRmsePx.toFixed(1)} px
+									</span>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+
 				{#if arDiagnostics && Object.keys(arDiagnostics.models).length > 0}
 					<div class="mt-2 space-y-1.5 border-t border-white/10 pt-2">
 						<div class="text-[10px] font-bold text-sky-300 uppercase">Model Bounds (after load)</div>
@@ -901,6 +981,20 @@
 							</button>
 							<button
 								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'cactus',
+										'Brothers of Light — Cactus Hamsa',
+										'Brothers of Light',
+										'/demo/models/cactus.glb',
+										2356 / 1930
+									)}
+								class="col-span-2 rounded border border-amber-500/40 bg-amber-950/40 px-2 py-1.5 text-center font-bold text-amber-200 hover:bg-amber-900/50"
+							>
+								Cactus (Hamsa)
+							</button>
+							<button
+								type="button"
 								onclick={() => scanner.simulatePair('irlo1', 'irlo2')}
 								class="col-span-2 rounded border border-emerald-500/35 bg-emerald-950/40 px-2 py-1.5 text-center font-bold text-emerald-300 hover:bg-emerald-900/50"
 							>
@@ -935,37 +1029,82 @@
 			{@const p = scanner.paintings[0]}
 			{@const cfg = manifest ? resolveCanvasConfig(manifest, p.id) : null}
 			{@const rotatedEdges = getRotatedEdgeLabels(cfg?.edges ?? DEFAULT_EDGES, p.snappedRotationDeg)}
+			{@const lmDiag = cfg ? arDiagnostics?.landmarks?.[cfg.id] : undefined}
 			<section
 				class="fixed right-0 bottom-0 left-0 z-30 mx-auto max-w-xl px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))]"
 			>
-				<div class="flex items-center justify-between gap-3 rounded-3xl border border-white/15 bg-zinc-950/90 p-4 backdrop-blur-xl">
-					<div class="min-w-0">
-						<div class="flex items-center gap-2">
-							<p class="text-[11px] font-semibold tracking-wider text-sky-400 uppercase">
-								{p.artist || manifest?.artist || 'IRLO'}
-							</p>
-							<span class="rounded-full bg-zinc-800 px-2 py-0.5 font-mono text-[10px] text-zinc-300">
-								{p.snappedRotationDeg}° · Top {rotatedEdges.top}
-							</span>
+				<div class="space-y-2.5 rounded-3xl border border-white/15 bg-zinc-950/90 p-4 backdrop-blur-xl">
+					<div class="flex items-center justify-between gap-3">
+						<div class="min-w-0">
+							<div class="flex items-center gap-2">
+								<p class="text-[11px] font-semibold tracking-wider text-sky-400 uppercase">
+									{p.artist || manifest?.artist || 'IRLO'}
+								</p>
+								<span class="rounded-full bg-zinc-800 px-2 py-0.5 font-mono text-[10px] text-zinc-300">
+									{p.snappedRotationDeg}° · Top {rotatedEdges.top}
+								</span>
+							</div>
+							<h2 class="truncate text-lg font-bold text-white">{cfg?.name ?? p.title}</h2>
+							{#if uploadedFilename}
+								<p class="text-xs text-emerald-400">Custom 3D: {uploadedFilename}</p>
+							{/if}
 						</div>
-						<h2 class="truncate text-lg font-bold text-white">{cfg?.name ?? p.title}</h2>
-						{#if uploadedFilename}
-							<p class="text-xs text-emerald-400">Custom 3D: {uploadedFilename}</p>
-						{/if}
+
+						<button
+							type="button"
+							onclick={() => (selectedPainting = p)}
+							class="flex shrink-0 items-center gap-2 rounded-2xl border border-sky-500/40 bg-sky-500/20 px-4 py-2.5 text-xs font-semibold text-sky-300 backdrop-blur-xl transition hover:bg-sky-500/30 active:scale-95"
+						>
+							<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+								<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+								<polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+								<line x1="12" y1="22.08" x2="12" y2="12" />
+							</svg>
+							<span>Inspect 3D</span>
+						</button>
 					</div>
 
-					<button
-						type="button"
-						onclick={() => (selectedPainting = p)}
-						class="flex shrink-0 items-center gap-2 rounded-2xl border border-sky-500/40 bg-sky-500/20 px-4 py-2.5 text-xs font-semibold text-sky-300 backdrop-blur-xl transition hover:bg-sky-500/30 active:scale-95"
-					>
-						<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-							<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-							<polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-							<line x1="12" y1="22.08" x2="12" y2="12" />
-						</svg>
-						<span>Inspect 3D</span>
-					</button>
+					{#if cfg?.landmarks && cfg.landmarks.length >= 4}
+						<div class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px]">
+							<div class="inline-flex rounded-xl border border-white/10 bg-zinc-900 p-0.5">
+								<button
+									type="button"
+									onclick={() => (alignmentMode = 'photo')}
+									class="rounded-lg px-2.5 py-1 font-semibold transition-colors {alignmentMode === 'photo'
+										? 'bg-emerald-500/25 text-emerald-200'
+										: 'text-zinc-400 hover:text-white'}"
+								>
+									Photo Fit
+								</button>
+								<button
+									type="button"
+									onclick={() => (alignmentMode = 'landmarks')}
+									class="rounded-lg px-2.5 py-1 font-semibold transition-colors {alignmentMode === 'landmarks'
+										? 'bg-sky-500/25 text-sky-200'
+										: 'text-zinc-400 hover:text-white'}"
+								>
+									Coord + Pixel ({cfg.landmarks.length} pts)
+								</button>
+							</div>
+
+							<div class="flex items-center gap-2 font-mono text-[10px]">
+								{#if lmDiag}
+									<span class="rounded-lg bg-zinc-900 px-2 py-1 text-zinc-300">
+										RMSE {lmDiag.activeRmsePx.toFixed(1)} px
+									</span>
+								{/if}
+								<button
+									type="button"
+									onclick={() => (showLandmarkPins = !showLandmarkPins)}
+									class="rounded-lg border px-2 py-1 font-semibold transition-colors {showLandmarkPins
+										? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+										: 'border-white/10 bg-zinc-900 text-zinc-400 hover:text-white'}"
+								>
+									Pins: {showLandmarkPins ? 'ON' : 'OFF'}
+								</button>
+							</div>
+						</div>
+					{/if}
 				</div>
 			</section>
 		{:else if scanner.paintings.length > 1}

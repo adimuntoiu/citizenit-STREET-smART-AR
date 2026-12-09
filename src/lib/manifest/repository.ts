@@ -25,6 +25,13 @@ export function defaultPivotForMode(mode: PlacementMode): PivotPoint {
 	return 'front';
 }
 
+export function getCanvasAspectHW(cfg?: CanvasConfig | null): number {
+	if (cfg?.imageSize && cfg.imageSize[0] > 0 && cfg.imageSize[1] > 0) {
+		return cfg.imageSize[1] / cfg.imageSize[0];
+	}
+	return 1.0;
+}
+
 export function normalizeModelSpec(spec: ModelSpec): NormalizedModelSpec {
 	const mode: PlacementMode = spec.mode ?? 'overlay';
 	return {
@@ -74,7 +81,12 @@ export function normalizeManifest(raw: Partial<ArtManifest>): ArtManifest {
 		canvases: raw.canvases.map((c) => ({
 			...c,
 			edges: { ...DEFAULT_EDGES, ...c.edges },
-			singleModel: normalizeModelSpec(c.singleModel)
+			singleModel: normalizeModelSpec(c.singleModel),
+			...(Array.isArray(c.imageSize) && c.imageSize.length === 2
+				? { imageSize: [Number(c.imageSize[0]), Number(c.imageSize[1])] as [number, number] }
+				: {}),
+			...(c.landmarkAxisConvention ? { landmarkAxisConvention: c.landmarkAxisConvention } : {}),
+			...(Array.isArray(c.landmarks) ? { landmarks: c.landmarks } : {})
 		})),
 		seamRules: (raw.seamRules ?? []).map((r) => ({
 			...r,

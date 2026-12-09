@@ -66,6 +66,12 @@ _SUPABASE_ALIASES = {
         "IRLO",
         "/demo/models/irloAbstract2.glb",
     ),
+    "cactus": (
+        "cactus",
+        "Brothers of Light — Cactus Hamsa",
+        "Brothers of Light",
+        "/demo/models/cactus.glb",
+    ),
 }
 
 
@@ -703,7 +709,7 @@ def _rot_mat_to_quat(R: np.ndarray) -> list[float]:
 
 
 def _compute_canvas_pose(
-    corners: np.ndarray, fw: int, fh: int, is_mirrored: bool = False
+    corners: np.ndarray, fw: int, fh: int, is_mirrored: bool = False, aspect_hw: float = 1.0
 ) -> dict[str, Any]:
     """
     Computes 6DoF pose in canvas-width units (1 unit = canvas width) in Three.js camera space
@@ -716,12 +722,13 @@ def _compute_canvas_pose(
     rotation_deg = (float(np.degrees(np.arctan2(dy, dx))) + 360.0) % 360.0
     snapped_rotation_deg = (int(round(rotation_deg / 90.0)) * 90) % 360
 
+    half_h = 0.5 * float(aspect_hw)
     obj_pts = np.float32(
         [
-            [-0.5, 0.5, 0.0],
-            [0.5, 0.5, 0.0],
-            [0.5, -0.5, 0.0],
-            [-0.5, -0.5, 0.0],
+            [-0.5, half_h, 0.0],
+            [0.5, half_h, 0.0],
+            [0.5, -half_h, 0.0],
+            [-0.5, -half_h, 0.0],
         ]
     )
     fy = (fh / 2.0) / float(np.tan(np.radians(25.0)))  # 50° vertical FOV
@@ -1027,7 +1034,10 @@ class PaintingDetector:
                     accepted_sift.append((ref, inliers, corners))
 
             for ref, inliers, corners in accepted_sift:
-                pose_info = _compute_canvas_pose(corners, fws, fhs, is_mirrored=False)
+                aspect_hw = float(ref["height"]) / max(1.0, float(ref["width"]))
+                pose_info = _compute_canvas_pose(
+                    corners, fws, fhs, is_mirrored=False, aspect_hw=aspect_hw
+                )
                 if is_mirrored:
                     corners_unmirrored = np.copy(corners)
                     corners_unmirrored[:, 0] = (fws - 1) - corners[:, 0]
@@ -1059,7 +1069,10 @@ class PaintingDetector:
             fh360, fw360 = bgr_360.shape[:2]
             quad_hits = self._match_quads(bgr_360)
             for ref, inliers, score, corners in quad_hits:
-                pose_info = _compute_canvas_pose(corners, fw360, fh360, is_mirrored=False)
+                aspect_hw = float(ref["height"]) / max(1.0, float(ref["width"]))
+                pose_info = _compute_canvas_pose(
+                    corners, fw360, fh360, is_mirrored=False, aspect_hw=aspect_hw
+                )
                 if is_mirrored:
                     corners_unmirrored = np.copy(corners)
                     corners_unmirrored[:, 0] = (fw360 - 1) - corners[:, 0]

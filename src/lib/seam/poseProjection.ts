@@ -27,7 +27,8 @@ export function computeCanvasPoseFromCorners(
 	viewWidth: number,
 	viewHeight: number,
 	pose?: Pose6DoF | null,
-	vFovDeg = 50
+	vFovDeg = 50,
+	refAspectHW = 1.0
 ): ProjectedCanvasPose | null {
 	if (ptsRaw.length !== 4 || !videoWidth || !videoHeight || !viewWidth || !viewHeight) {
 		return null;
@@ -59,14 +60,17 @@ export function computeCanvasPoseFromCorners(
 		return null;
 	}
 
+	const safeAspectHW = Math.max(0.1, refAspectHW);
+	const unitWidthPx = Math.max(avgW, avgH / safeAspectHW);
+
 	const vFovRad = (vFovDeg * Math.PI) / 180;
 	const fy = viewHeight / 2 / Math.tan(vFovRad / 2);
 	const fx = fy;
 
-	const Z = Math.max(0.35, Math.min(18.0, (fy * 1.0) / span));
+	const Z = Math.max(0.35, Math.min(18.0, (fy * 1.0) / unitWidthPx));
 	const X = ((cx - viewWidth / 2) * Z) / fx;
 	const Y = -((cy - viewHeight / 2) * Z) / fy;
-	const scale = (Z * span) / fy;
+	const scale = (Z * unitWidthPx) / fy;
 
 	const quaternion = new THREE.Quaternion();
 	if (pose && Array.isArray(pose.quaternion) && pose.quaternion.length === 4) {
@@ -74,8 +78,8 @@ export function computeCanvasPoseFromCorners(
 		quaternion.set(qx, qy, qz, qw).normalize();
 	} else {
 		const roll = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-		const pitch = Math.atan2(botW - topW, span) * 1.5;
-		const yaw = Math.atan2(rightH - leftH, span) * 1.5;
+		const pitch = Math.atan2(botW - topW, unitWidthPx) * 1.5;
+		const yaw = Math.atan2(rightH - leftH, unitWidthPx * safeAspectHW) * 1.5;
 		quaternion.setFromEuler(new THREE.Euler(pitch, yaw, -roll, 'YXZ'));
 	}
 

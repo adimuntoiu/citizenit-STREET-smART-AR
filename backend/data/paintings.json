@@ -54,5 +54,12 @@
     "artist": "Dragos",
     "image": "art-1794752687991-0.png",
     "model_path": "/demo/models/default.glb"
+  },
+  {
+    "id": "cactus",
+    "title": "Brothers of Light — Cactus Hamsa",
+    "artist": "Brothers of Light",
+    "image": "cactus.jpg",
+    "model_path": "/demo/models/cactus.glb"
   }
 ]

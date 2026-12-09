@@ -65,6 +65,8 @@ export class PaintingScanner {
 	paintings = $state<TrackedPainting[]>([]);
 	/** Latest instantaneous detections from the most recent frame (un-held, empty on miss). */
 	rawPaintings = $state<TrackedPainting[]>([]);
+	/** True while displaying a simulated painting target instead of live camera detections. */
+	isSimulating = $state(false);
 
 	/** Telemetry for the Debug HUD. */
 	detectLatencyMs = $state(0);
@@ -121,6 +123,7 @@ export class PaintingScanner {
 		this.stream = null;
 		this.paintings = [];
 		this.rawPaintings = [];
+		this.isSimulating = false;
 		this.detectLatencyMs = 0;
 		this.detectFps = 0;
 		this.status = 'idle';
@@ -186,6 +189,7 @@ export class PaintingScanner {
 						}
 					}
 					this.lastDetectCompletedAt = now;
+					this.isSimulating = false;
 					this.apply(result);
 				}
 			} catch (err) {
@@ -300,21 +304,31 @@ export class PaintingScanner {
 	}
 
 	/** Manually simulate a detected painting (useful in dev mode or when recognition backend is offline) */
-	simulate(paintingId: string, title?: string, artist?: string, modelUrl?: string): void {
+	simulate(
+		paintingId: string,
+		title?: string,
+		artist?: string,
+		modelUrl?: string,
+		aspectHW = 1.0
+	): void {
 		const vw = this.videoEl?.videoWidth || 640;
 		const vh = this.videoEl?.videoHeight || 480;
 		const cx = vw / 2;
 		const cy = vh / 2;
-		const hw = Math.min(vw, vh) * 0.35;
-		const hh = hw * 1.25;
+		const safeAspect = Math.max(0.2, aspectHW);
+		const quadW = Math.min(vw * 0.72, (vh * 0.72) / safeAspect);
+		const quadH = quadW * safeAspect;
+		const hw = quadW / 2;
+		const hh = quadH / 2;
 
 		const corners: [number, number][] = [
-			[cx - hw, cy - hh],
-			[cx + hw, cy - hh],
-			[cx + hw, cy + hh],
-			[cx - hw, cy + hh]
+			[(cx - hw) / vw, (cy - hh) / vh],
+			[(cx + hw) / vw, (cy - hh) / vh],
+			[(cx + hw) / vw, (cy + hh) / vh],
+			[(cx - hw) / vw, (cy + hh) / vh]
 		];
 
+		this.isSimulating = true;
 		this.apply({
 			match: true,
 			painting_id: paintingId,
@@ -339,19 +353,20 @@ export class PaintingScanner {
 		const gap = 16;
 
 		const cornersA: [number, number][] = [
-			[cx - gap - 2 * hw, cy - hh],
-			[cx - gap, cy - hh],
-			[cx - gap, cy + hh],
-			[cx - gap - 2 * hw, cy + hh]
+			[(cx - gap - 2 * hw) / vw, (cy - hh) / vh],
+			[(cx - gap) / vw, (cy - hh) / vh],
+			[(cx - gap) / vw, (cy + hh) / vh],
+			[(cx - gap - 2 * hw) / vw, (cy + hh) / vh]
 		];
 
 		const cornersB: [number, number][] = [
-			[cx + gap, cy - hh],
-			[cx + gap + 2 * hw, cy - hh],
-			[cx + gap + 2 * hw, cy + hh],
-			[cx + gap, cy + hh]
+			[(cx + gap) / vw, (cy - hh) / vh],
+			[(cx + gap + 2 * hw) / vw, (cy - hh) / vh],
+			[(cx + gap + 2 * hw) / vw, (cy + hh) / vh],
+			[(cx + gap) / vw, (cy + hh) / vh]
 		];
 
+		this.isSimulating = true;
 		this.apply({
 			match: true,
 			count: 2,
@@ -388,6 +403,7 @@ export class PaintingScanner {
 	clearSimulation(): void {
 		this.paintings = [];
 		this.rawPaintings = [];
+		this.isSimulating = false;
 		this.status = 'scanning';
 		this.onDetectionSample?.([], performance.now());
 	}

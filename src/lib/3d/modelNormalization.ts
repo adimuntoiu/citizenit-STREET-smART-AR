@@ -343,6 +343,7 @@ export function updatePlacementOnRoot(
 	scaleFlipGroup.scale.set(params.fitScaleVec[0], params.fitScaleVec[1], params.fitScaleVec[2]);
 	pivotGroup.position.set(params.pivotShift[0], params.pivotShift[1], params.pivotShift[2]);
 
+	placementGroup.matrixAutoUpdate = true;
 	placementGroup.position.set(spec.offset[0], spec.offset[1], spec.offset[2]);
 	placementGroup.rotation.set(
 		spec.rotation[0] * DEG_TO_RAD,
@@ -350,6 +351,7 @@ export function updatePlacementOnRoot(
 		spec.rotation[2] * DEG_TO_RAD
 	);
 	placementGroup.scale.setScalar(spec.scale);
+	placementGroup.matrixWorldNeedsUpdate = true;
 
 	root.userData.boundsReport = params.report;
 	return params.report;

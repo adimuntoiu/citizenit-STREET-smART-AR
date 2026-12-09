@@ -23,12 +23,10 @@
       ],
       "imageTargetUrl": "/demo/irlo1.jpg",
       "edges": {
-        "top": "C",
-        "right": "A",
         "top": "A",
         "right": "D",
         "bottom": "B",
-        "left": "D""left": "C"
+        "left": "C"
       },
       "singleModel": {
         "url": "/demo/models/irlo1_single.glb",
@@ -175,6 +173,98 @@
         "pivot": "front",
         "depthScale": 1
       }
+    },
+    {
+      "id": "cactus",
+      "name": "Brothers of Light — Cactus Hamsa",
+      "aliases": [
+        "cactus-hamsa",
+        "brothers-of-light"
+      ],
+      "imageTargetUrl": "/demo/cactus.jpg",
+      "imageSize": [
+        1930,
+        2356
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/cactus.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 0.83,
+        "offset": [
+          -0.041,
+          0.032,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      },
+      "landmarkAxisConvention": "blenderZUp",
+      "landmarks": [
+        {
+          "name": "left_finger",
+          "pixel": [219, 1197],
+          "model": [-0.949103, -0.061491, -0.134318]
+        },
+        {
+          "name": "right_finger",
+          "pixel": [1726, 1368],
+          "model": [0.949268, -0.063549, -0.251032]
+        },
+        {
+          "name": "finger_left",
+          "pixel": [710, 450],
+          "model": [-0.225978, -0.002409, 0.713568]
+        },
+        {
+          "name": "finger_middle",
+          "pixel": [928, 382],
+          "model": [0.087939, 0.002438, 0.765345]
+        },
+        {
+          "name": "finger_right",
+          "pixel": [1120, 489],
+          "model": [0.371853, -0.003051, 0.632002]
+        },
+        {
+          "name": "head_top",
+          "pixel": [837, 646],
+          "model": [-0.050439, 0.021616, 0.485373]
+        },
+        {
+          "name": "foot",
+          "pixel": [575, 1813],
+          "model": [-0.261532, -0.240818, -0.764302]
+        },
+        {
+          "name": "book_bottom_right",
+          "pixel": [1353, 1836],
+          "model": [0.718815, 0.240387, -0.690634]
+        },
+        {
+          "name": "book_bottom_left",
+          "pixel": [1520, 1773],
+          "model": [0.718329, -0.033866, -0.691794]
+        }
+      ]
     }
   ],
   "seamRules": [

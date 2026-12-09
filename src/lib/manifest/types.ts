@@ -46,14 +46,27 @@ export interface NormalizedModelSpec {
 	anchors?: Record<string, [number, number]>;
 }
 
+export type LandmarkAxisConvention = 'blenderZUp' | 'gltfYUp';
+
+export interface LandmarkCorrespondence {
+	name: string;
+	/** Reference image pixel coordinates [u, v] (top-left origin). */
+	pixel: [number, number];
+	/** 3D vertex coordinates [x, y, z] in authoring space. */
+	model: [number, number, number];
+}
+
 /** A single canvas (or tile) configuration. */
 export interface CanvasConfig {
 	id: string;
 	name: string;
 	aliases?: string[];
 	imageTargetUrl: string;
+	imageSize?: [number, number];
 	edges: CanvasEdgeMap;
 	singleModel: ModelSpec;
+	landmarkAxisConvention?: LandmarkAxisConvention;
+	landmarks?: LandmarkCorrespondence[];
 }
 
 /** Seam rule matching a facing edge letter on Canvas A and Canvas B. */

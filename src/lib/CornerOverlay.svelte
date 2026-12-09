@@ -4,6 +4,10 @@
 	import type { ArtManifest, CanvasEdgeMap } from './manifest/types';
 	import { resolveCanvasConfig } from './manifest/repository';
 	import type { SeamDiagnostics } from './3d/ModelARCanvas.svelte';
+	import {
+		projectNormalizedPointToQuad,
+		type LandmarkAlignmentDiagnostics
+	} from './3d/landmarkAlignment';
 
 	interface Props {
 		/** Multiple tracked paintings, or null/empty. */
@@ -12,6 +16,8 @@
 		corners?: Point[] | null;
 		manifest?: ArtManifest | null;
 		activeSeam?: SeamDiagnostics | null;
+		landmarks?: Record<string, LandmarkAlignmentDiagnostics>;
+		showLandmarkPins?: boolean;
 		videoWidth: number;
 		videoHeight: number;
 		/** Size of the on-screen box the video fills with `object-cover`. */
@@ -24,6 +30,8 @@
 		corners = null,
 		manifest = null,
 		activeSeam = null,
+		landmarks = {},
+		showLandmarkPins = true,
 		videoWidth,
 		videoHeight,
 		width,
@@ -229,6 +237,50 @@
 						{quad.title.length > 20 ? quad.title.slice(0, 18) + '…' : quad.title}
 					</text>
 				</g>
+			{/if}
+
+			<!-- 3D-to-2D Landmark Pin Residuals (Target Photo Pixels vs Model Projection) -->
+			{#if showLandmarkPins && landmarks[quad.id]}
+				{#each landmarks[quad.id].points as pt (pt.name)}
+					{@const tgt = projectNormalizedPointToQuad(pt.targetNorm[0], pt.targetNorm[1], pts)}
+					{@const prj = projectNormalizedPointToQuad(pt.projectedNorm[0], pt.projectedNorm[1], pts)}
+					<line
+						x1={tgt.x}
+						y1={tgt.y}
+						x2={prj.x}
+						y2={prj.y}
+						stroke="#38bdf8"
+						stroke-width="1.5"
+						stroke-dasharray="3 2"
+						stroke-opacity="0.85"
+					/>
+					<circle
+						cx={tgt.x}
+						cy={tgt.y}
+						r="5"
+						fill="none"
+						stroke="#fbbf24"
+						stroke-width="2"
+					/>
+					<circle
+						cx={prj.x}
+						cy={prj.y}
+						r="3.2"
+						fill="#38bdf8"
+						stroke="#082f49"
+						stroke-width="1.2"
+					/>
+					<text
+						x={tgt.x + 7}
+						y={tgt.y - 5}
+						fill="#fde68a"
+						font-size="8.5"
+						font-family="monospace"
+						font-weight="700"
+					>
+						{pt.name}
+					</text>
+				{/each}
 			{/if}
 		{/each}
 
