@@ -730,7 +730,7 @@
 					</span>
 					<div class="flex items-center gap-1.5">
 						<span class="text-[10px] text-zinc-400">
-							{renderFps} FPS · {scanner.detectFps} Hz ({scanner.detectLatencyMs} ms)
+							{renderFps} FPS · {scanner.opticalFlowActive ? `Track ${scanner.trackFps} Hz · ` : ''}Detect {scanner.detectFps} Hz ({scanner.detectLatencyMs} ms)
 						</span>
 						{#if isDev}
 							<button

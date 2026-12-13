@@ -61,6 +61,7 @@
 		evaluatePhotoModeLandmarks,
 		solveLandmarkAlignment
 	} from './landmarkAlignment';
+	import { OneEuroPoseFilter } from './oneEuroFilter';
 	import { loadModel3D, resolveModelUrl, getModelLoadInfos, type ModelLoadInfo } from './modelLoader';
 	import {
 		evaluateAllPairSeams,
@@ -177,12 +178,16 @@
 		targetPos: THREE.Vector3;
 		targetQuat: THREE.Quaternion;
 		targetScale: number;
+		poseFilter: OneEuroPoseFilter;
+		lastAlignKey: string | null;
+		lastLandmarkDiag: LandmarkAlignmentDiagnostics | null;
 		hasTarget: boolean;
 		loading: boolean;
 	}
 
 	const instances = new Map<string, PaintingInstance>();
 	let pairInstance: PaintingInstance | null = null;
+	const pairPoseFilter = new OneEuroPoseFilter();
 	let pairExtraGuides: THREE.Group | null = null;
 	let previewSingleInstance: PaintingInstance | null = null;
 	let activeCalRoot: THREE.Group | null = null;
@@ -430,6 +435,9 @@
 			targetPos: new THREE.Vector3(0, 0, -2.4),
 			targetQuat: new THREE.Quaternion(),
 			targetScale: 1.0,
+			poseFilter: new OneEuroPoseFilter(),
+			lastAlignKey: null,
+			lastLandmarkDiag: null,
 			hasTarget: false,
 			loading: false
 		};
@@ -470,10 +478,16 @@
 
 		if (hasLandmarks && cfg?.landmarks && cfg.imageSize) {
 			const liveZ = inst.hasTarget ? Math.max(0.8, -inst.targetPos.z) : 2.2;
+			const effSpec = spec ?? cfg.singleModel;
+			const alignKey = `${canonId}|${alignmentMode}|${useCalibration ? 1 : 0}|${Math.round(liveZ * 40)}|${JSON.stringify(effSpec)}`;
+			if (inst.lastAlignKey === alignKey && inst.lastLandmarkDiag) {
+				return inst.lastLandmarkDiag;
+			}
+
 			const rawMin = inst.currentMesh.userData.rawMin as Vec3Tuple | undefined;
 			const photoEval = evaluatePhotoModeLandmarks({
 				root: inst.currentMesh,
-				spec: spec ?? cfg.singleModel,
+				spec: effSpec,
 				imageSize: cfg.imageSize,
 				landmarks: cfg.landmarks,
 				axisConvention: cfg.landmarkAxisConvention,
@@ -491,10 +505,10 @@
 			if (useLandmarks) {
 				applyLandmarkMatrixOnRoot(inst.currentMesh, landmarkSol.matrix);
 			} else {
-				updatePlacementOnRoot(inst.currentMesh, spec ?? cfg.singleModel);
+				updatePlacementOnRoot(inst.currentMesh, effSpec);
 			}
 
-			return {
+			const diag: LandmarkAlignmentDiagnostics = {
 				mode: useLandmarks ? 'landmarks' : 'photo',
 				landmarkCount: cfg.landmarks.length,
 				photoRmsePx: photoEval.rmsePx,
@@ -502,8 +516,13 @@
 				activeRmsePx: useLandmarks ? landmarkSol.rmsePx : photoEval.rmsePx,
 				points: useLandmarks ? landmarkSol.points : photoEval.points
 			};
+			inst.lastAlignKey = alignKey;
+			inst.lastLandmarkDiag = diag;
+			return diag;
 		}
 
+		inst.lastAlignKey = null;
+		inst.lastLandmarkDiag = null;
 		if (spec) {
 			updatePlacementOnRoot(inst.currentMesh, spec);
 		}
@@ -520,6 +539,8 @@
 		}
 		inst.currentMesh = mesh;
 		inst.loadedSignature = signature;
+		inst.lastAlignKey = null;
+		inst.lastLandmarkDiag = null;
 		inst.root.add(mesh);
 		const canonId = (manifest ? resolveCanvasConfig(manifest, inst.key)?.id : null) ?? inst.key;
 		syncInstanceAlignment(inst, canonId, inst.activeSpec, calibrationMode);
@@ -899,9 +920,14 @@
 			pairScale: res.pairScale
 		});
 
+		let prevAnimMs = 0;
+
 		function animate(nowMs: number) {
 			animId = requestAnimationFrame(animate);
 			onFrameTick?.(nowMs);
+			const dtSec =
+				prevAnimMs > 0 ? Math.max(1 / 240, Math.min(0.1, (nowMs - prevAnimMs) / 1000)) : 1 / 60;
+			prevAnimMs = nowMs;
 
 			fpsFrames += 1;
 			if (nowMs - fpsLastReport >= 500) {
@@ -1057,15 +1083,25 @@
 					const wasVisible = inst.root.visible;
 					inst.root.visible = true;
 					const quatDot = Math.abs(inst.root.quaternion.dot(inst.targetQuat));
-					if (!wasVisible || quatDot < 0.85) {
-						inst.root.position.copy(inst.targetPos);
-						inst.root.quaternion.copy(inst.targetQuat);
-						inst.root.scale.setScalar(inst.targetScale);
+					if (!wasVisible || quatDot < 0.78) {
+						const snappedScale = inst.poseFilter.snap(
+							inst.targetPos,
+							inst.targetQuat,
+							inst.targetScale,
+							inst.root.position,
+							inst.root.quaternion
+						);
+						inst.root.scale.setScalar(snappedScale);
 					} else {
-						inst.root.position.lerp(inst.targetPos, 0.4);
-						inst.root.quaternion.slerp(inst.targetQuat, 0.4);
-						const curScale = inst.root.scale.x;
-						inst.root.scale.setScalar(curScale + (inst.targetScale - curScale) * 0.4);
+						const filteredScale = inst.poseFilter.filter(
+							inst.targetPos,
+							inst.targetQuat,
+							inst.targetScale,
+							dtSec,
+							inst.root.position,
+							inst.root.quaternion
+						);
+						inst.root.scale.setScalar(filteredScale);
 					}
 
 					inst.canvasGuide.visible = Boolean(calibrationMode && isCalThisSingle);
@@ -1160,15 +1196,25 @@
 						const quatDot = Math.abs(
 							pairInstance.root.quaternion.dot(liveSeam.pairQuaternion)
 						);
-						if (!wasPairVisible || quatDot < 0.85) {
-							pairInstance.root.position.copy(liveSeam.pairOrigin);
-							pairInstance.root.quaternion.copy(liveSeam.pairQuaternion);
-							pairInstance.root.scale.setScalar(liveSeam.pairScale);
+						if (!wasPairVisible || quatDot < 0.78) {
+							const snappedPairScale = pairPoseFilter.snap(
+								liveSeam.pairOrigin,
+								liveSeam.pairQuaternion,
+								liveSeam.pairScale,
+								pairInstance.root.position,
+								pairInstance.root.quaternion
+							);
+							pairInstance.root.scale.setScalar(snappedPairScale);
 						} else {
-							pairInstance.root.position.lerp(liveSeam.pairOrigin, 0.45);
-							pairInstance.root.quaternion.slerp(liveSeam.pairQuaternion, 0.45);
-							const curS = pairInstance.root.scale.x;
-							pairInstance.root.scale.setScalar(curS + (liveSeam.pairScale - curS) * 0.45);
+							const filteredPairScale = pairPoseFilter.filter(
+								liveSeam.pairOrigin,
+								liveSeam.pairQuaternion,
+								liveSeam.pairScale,
+								dtSec,
+								pairInstance.root.position,
+								pairInstance.root.quaternion
+							);
+							pairInstance.root.scale.setScalar(filteredPairScale);
 						}
 						updatePairGuidesFromSeam(liveSeam);
 					} else {

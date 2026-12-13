@@ -6,8 +6,10 @@ import {
 	stopCameraStream
 } from '#lib/camera/camera';
 import { BackendUnreachableError, detectPainting } from './api';
+import { OpticalFlowTracker } from './opticalFlowTracker';
 
-const DETECT_INTERVAL_MS = 140;
+const DETECT_INTERVAL_IDLE_MS = 60;
+const DETECT_INTERVAL_LOCKED_MS = 110;
 const DEFAULT_HOLD_MS = 500;
 const SMOOTHING = 0.75;
 // If vertex 0 jumped further than ~35% of screen width (e.g. a 90°/180° step), snap instead of linear lerping across the square.
@@ -23,6 +25,7 @@ export interface TrackedPainting {
 	rotationDeg: number;
 	snappedRotationDeg: number;
 	pose?: Pose6DoF | null;
+	isMirrored?: boolean;
 	lastSeenAt: number;
 }
 
@@ -71,6 +74,8 @@ export class PaintingScanner {
 	/** Telemetry for the Debug HUD. */
 	detectLatencyMs = $state(0);
 	detectFps = $state(0);
+	trackFps = $state(0);
+	opticalFlowActive = $state(false);
 
 	holdMs = DEFAULT_HOLD_MS;
 	onDetectionSample?: (rawPaintings: TrackedPainting[], nowMs: number) => void;
@@ -88,6 +93,65 @@ export class PaintingScanner {
 	private running = false;
 	private abort: AbortController | null = null;
 	private lastDetectCompletedAt = 0;
+	private flowTracker = new OpticalFlowTracker();
+	private trackRafId = 0;
+	private lastVideoTime = -1;
+
+	private startTrackLoop(): void {
+		this.stopTrackLoop();
+		const step = () => {
+			if (!this.running) return;
+			this.trackRafId = requestAnimationFrame(step);
+
+			const videoEl = this.videoEl;
+			if (!videoEl || this.isSimulating || videoEl.readyState < 2) return;
+
+			const vt = videoEl.currentTime;
+			if (vt === this.lastVideoTime) return;
+			this.lastVideoTime = vt;
+
+			const now = performance.now();
+			if (!this.flowTracker.captureVideoFrame(videoEl, now)) return;
+
+			if (this.paintings.length === 0) {
+				this.opticalFlowActive = false;
+				return;
+			}
+
+			let trackedAny = false;
+			const nextPaintings = this.paintings.map((p) => {
+				if (p.isMirrored) return p;
+				const nextCorners = this.flowTracker.trackPainting(p.id);
+				if (!nextCorners) return p;
+				trackedAny = true;
+				const rotDeg = computeRotationDegFromCorners(nextCorners);
+				return {
+					...p,
+					corners: nextCorners,
+					rotationDeg: rotDeg,
+					snappedRotationDeg: snapDegTo90(rotDeg),
+					pose: null
+				};
+			});
+
+			this.opticalFlowActive = trackedAny;
+			if (trackedAny) {
+				this.trackFps = Math.round(this.flowTracker.trackFps);
+				this.paintings = nextPaintings;
+				this.onDetectionSample?.(this.paintings, now);
+			}
+		};
+		this.trackRafId = requestAnimationFrame(step);
+	}
+
+	private stopTrackLoop(): void {
+		if (this.trackRafId) {
+			cancelAnimationFrame(this.trackRafId);
+			this.trackRafId = 0;
+		}
+		this.lastVideoTime = -1;
+		this.opticalFlowActive = false;
+	}
 
 	async start(videoEl: HTMLVideoElement): Promise<void> {
 		this.stop();
@@ -96,7 +160,7 @@ export class PaintingScanner {
 		this.errorMessage = null;
 
 		try {
-			this.capturer ??= new FrameCapturer(480, 0.78);
+			this.capturer ??= new FrameCapturer(384, 0.72);
 			this.stream = await startRearCamera(videoEl);
 		} catch (err) {
 			if (err instanceof CameraSetupError) {
@@ -112,11 +176,15 @@ export class PaintingScanner {
 		this.status = 'scanning';
 		this.running = true;
 		this.lastDetectCompletedAt = 0;
+		this.flowTracker.reset();
+		this.startTrackLoop();
 		void this.loop();
 	}
 
 	stop(): void {
 		this.running = false;
+		this.stopTrackLoop();
+		this.flowTracker.reset();
 		this.abort?.abort();
 		this.abort = null;
 		stopCameraStream(this.stream, this.videoEl);
@@ -126,6 +194,7 @@ export class PaintingScanner {
 		this.isSimulating = false;
 		this.detectLatencyMs = 0;
 		this.detectFps = 0;
+		this.trackFps = 0;
 		this.status = 'idle';
 	}
 
@@ -135,6 +204,7 @@ export class PaintingScanner {
 	 */
 	pause(): void {
 		this.running = false;
+		this.stopTrackLoop();
 		this.abort?.abort();
 		this.abort = null;
 		if (this.videoEl && !this.videoEl.paused) {
@@ -152,6 +222,7 @@ export class PaintingScanner {
 			try {
 				await this.videoEl.play();
 				this.status = 'scanning';
+				this.startTrackLoop();
 				void this.loop();
 			} catch {
 				// Needs user gesture or autoplay policy
@@ -171,6 +242,7 @@ export class PaintingScanner {
 			const startedAt = performance.now();
 			this.abort = new AbortController();
 			try {
+				const seqAtCapture = this.flowTracker.frameSeq;
 				const blob = await this.capturer.captureJpegBlob(this.videoEl);
 				if (blob) {
 					const reqStart = performance.now();
@@ -190,7 +262,7 @@ export class PaintingScanner {
 					}
 					this.lastDetectCompletedAt = now;
 					this.isSimulating = false;
-					this.apply(result);
+					this.apply(result, seqAtCapture);
 				}
 			} catch (err) {
 				if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -202,12 +274,16 @@ export class PaintingScanner {
 					this.onDetectionSample?.([], performance.now());
 				}
 			}
-			const wait = DETECT_INTERVAL_MS - (performance.now() - startedAt);
+			const interval =
+				this.paintings.length > 0 && this.opticalFlowActive
+					? DETECT_INTERVAL_LOCKED_MS
+					: DETECT_INTERVAL_IDLE_MS;
+			const wait = interval - (performance.now() - startedAt);
 			if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
 		}
 	}
 
-	private apply(result: DetectionResponse): void {
+	private apply(result: DetectionResponse, seqAtCapture?: number): void {
 		const now = performance.now();
 
 		const incomingList =
@@ -235,8 +311,22 @@ export class PaintingScanner {
 
 			for (const inc of incomingList) {
 				const rawPts: Point[] = inc.corners.map(([x, y]) => ({ x, y }));
-				const rotDeg = inc.rotation_deg ?? computeRotationDegFromCorners(rawPts);
-				const snappedDeg = inc.snapped_rotation_deg ?? snapDegTo90(rotDeg);
+				const isMirrored = Boolean(inc.is_mirrored);
+				const useFlowReconcile =
+					!this.isSimulating && typeof seqAtCapture === 'number' && !isMirrored;
+
+				const effectivePts = useFlowReconcile
+					? this.flowTracker.reconcileServerCorners(inc.painting_id, seqAtCapture, rawPts)
+					: rawPts;
+				const wasForwardPropagated =
+					useFlowReconcile && this.flowTracker.frameSeq > seqAtCapture;
+
+				const rotDeg = useFlowReconcile
+					? computeRotationDegFromCorners(effectivePts)
+					: (inc.rotation_deg ?? computeRotationDegFromCorners(effectivePts));
+				const snappedDeg = useFlowReconcile
+					? snapDegTo90(rotDeg)
+					: (inc.snapped_rotation_deg ?? snapDegTo90(rotDeg));
 
 				let matchIdx = -1;
 				for (let i = 0; i < this.paintings.length; i++) {
@@ -249,7 +339,9 @@ export class PaintingScanner {
 				if (matchIdx !== -1) {
 					matchedExistingIndices.add(matchIdx);
 					const prev = this.paintings[matchIdx];
-					const smoothed = smoothCanonicalCorners(prev.corners, rawPts);
+					const smoothed = useFlowReconcile
+						? effectivePts
+						: smoothCanonicalCorners(prev.corners, effectivePts);
 					freshDetections.push({
 						id: inc.painting_id,
 						title: inc.title,
@@ -259,7 +351,8 @@ export class PaintingScanner {
 						modelUrl: inc.model_path ?? null,
 						rotationDeg: rotDeg,
 						snappedRotationDeg: snappedDeg,
-						pose: inc.pose ?? null,
+						pose: wasForwardPropagated ? null : (inc.pose ?? null),
+						isMirrored,
 						lastSeenAt: now
 					});
 				} else {
@@ -267,12 +360,13 @@ export class PaintingScanner {
 						id: inc.painting_id,
 						title: inc.title,
 						artist: inc.artist,
-						corners: rawPts,
+						corners: effectivePts,
 						inliers: inc.inliers ?? 0,
 						modelUrl: inc.model_path ?? null,
 						rotationDeg: rotDeg,
 						snappedRotationDeg: snappedDeg,
-						pose: inc.pose ?? null,
+						pose: wasForwardPropagated ? null : (inc.pose ?? null),
+						isMirrored,
 						lastSeenAt: now
 					});
 				}
@@ -288,6 +382,10 @@ export class PaintingScanner {
 				}
 			}
 
+			if (!this.isSimulating) {
+				this.flowTracker.pruneToIds(new Set(updated.map((p) => p.id)));
+			}
+
 			this.rawPaintings = freshDetections;
 			this.paintings = updated;
 			this.status = 'detected';
@@ -297,8 +395,12 @@ export class PaintingScanner {
 
 		this.rawPaintings = [];
 		this.paintings = this.paintings.filter((p) => now - p.lastSeenAt <= this.holdMs);
+		if (!this.isSimulating) {
+			this.flowTracker.pruneToIds(new Set(this.paintings.map((p) => p.id)));
+		}
 		if (this.paintings.length === 0) {
 			this.status = 'scanning';
+			this.opticalFlowActive = false;
 		}
 		this.onDetectionSample?.(this.paintings, now);
 	}
@@ -404,6 +506,8 @@ export class PaintingScanner {
 		this.paintings = [];
 		this.rawPaintings = [];
 		this.isSimulating = false;
+		this.flowTracker.reset();
+		this.opticalFlowActive = false;
 		this.status = 'scanning';
 		this.onDetectionSample?.([], performance.now());
 	}
