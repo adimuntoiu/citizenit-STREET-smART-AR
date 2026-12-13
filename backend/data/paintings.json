@@ -61,5 +61,26 @@
     "artist": "Brothers of Light",
     "image": "cactus.jpg",
     "model_path": "/demo/models/cactus.glb"
+  },
+  {
+    "id": "apolo",
+    "title": "Apolo",
+    "artist": "artizART",
+    "image": "apolo.png",
+    "model_path": "/demo/models/apolo.glb"
+  },
+  {
+    "id": "fata",
+    "title": "Fata",
+    "artist": "artizART",
+    "image": "fata.png",
+    "model_path": "/demo/models/fata.glb"
+  },
+  {
+    "id": "neam-furat-caciula-1",
+    "title": "Neam Furat Caciula 1",
+    "artist": "artizART",
+    "image": "neam furat caciula 1.png",
+    "model_path": "/demo/models/neam%20furat%20caciula%201.glb"
   }
 ]

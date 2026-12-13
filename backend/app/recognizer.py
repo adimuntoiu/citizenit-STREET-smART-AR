@@ -72,6 +72,24 @@ _SUPABASE_ALIASES = {
         "Brothers of Light",
         "/demo/models/cactus.glb",
     ),
+    "apolo": (
+        "apolo",
+        "Apolo",
+        "artizART",
+        "/demo/models/apolo.glb",
+    ),
+    "fata": (
+        "fata",
+        "Fata",
+        "artizART",
+        "/demo/models/fata.glb",
+    ),
+    "neam-furat-caciula-1": (
+        "neam-furat-caciula-1",
+        "Neam Furat Caciula 1",
+        "artizART",
+        "/demo/models/neam%20furat%20caciula%201.glb",
+    ),
 }
 
 

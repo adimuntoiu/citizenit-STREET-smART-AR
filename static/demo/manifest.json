@@ -265,6 +265,136 @@
           "model": [0.718329, -0.033866, -0.691794]
         }
       ]
+    },
+    {
+      "id": "apolo",
+      "name": "Apolo",
+      "aliases": [
+        "apolo"
+      ],
+      "imageTargetUrl": "/demo/apolo.png",
+      "imageSize": [
+        3268,
+        777
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/apolo.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
+    },
+    {
+      "id": "fata",
+      "name": "Fata",
+      "aliases": [
+        "fata"
+      ],
+      "imageTargetUrl": "/demo/fata.png",
+      "imageSize": [
+        1624,
+        3795
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/fata.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
+    },
+    {
+      "id": "neam-furat-caciula-1",
+      "name": "Neam Furat Caciula 1",
+      "aliases": [
+        "neam furat caciula 1",
+        "neam_furat_caciula_1"
+      ],
+      "imageTargetUrl": "/demo/neam%20furat%20caciula%201.png",
+      "imageSize": [
+        983,
+        1670
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/neam%20furat%20caciula%201.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
     }
   ],
   "seamRules": [

@@ -32,6 +32,15 @@ export const GET: RequestHandler = async () => {
 		status: 'degraded',
 		app: 'ok',
 		backend_error: lastError,
-		paintings: ['painting-a-solar', 'painting-b-lunar', 'irlo1', 'irlo2', 'cactus']
+		paintings: [
+			'painting-a-solar',
+			'painting-b-lunar',
+			'irlo1',
+			'irlo2',
+			'cactus',
+			'apolo',
+			'fata',
+			'neam-furat-caciula-1'
+		]
 	});
 };

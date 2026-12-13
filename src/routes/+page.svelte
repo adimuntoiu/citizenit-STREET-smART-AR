@@ -995,6 +995,48 @@
 							</button>
 							<button
 								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'apolo',
+										'Apolo',
+										'artizART',
+										'/demo/models/apolo.glb',
+										777 / 3268
+									)}
+								class="rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Apolo
+							</button>
+							<button
+								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'fata',
+										'Fata',
+										'artizART',
+										'/demo/models/fata.glb',
+										3795 / 1624
+									)}
+								class="rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Fata
+							</button>
+							<button
+								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'neam-furat-caciula-1',
+										'Neam Furat Caciula 1',
+										'artizART',
+										'/demo/models/neam%20furat%20caciula%201.glb',
+										1670 / 983
+									)}
+								class="col-span-2 rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Neam Furat Caciula 1
+							</button>
+							<button
+								type="button"
 								onclick={() => scanner.simulatePair('irlo1', 'irlo2')}
 								class="col-span-2 rounded border border-emerald-500/35 bg-emerald-950/40 px-2 py-1.5 text-center font-bold text-emerald-300 hover:bg-emerald-900/50"
 							>
