@@ -40,7 +40,14 @@ export const GET: RequestHandler = async () => {
 			'cactus',
 			'apolo',
 			'fata',
-			'neam-furat-caciula-1'
+			'neam-furat-caciula-1',
+			'ana',
+			'colibri1',
+			'colibri2',
+			'debra',
+			'EdiBuhai_1',
+			'neam-furat-caciula-2',
+			'neam-furat-caciula-3'
 		]
 	});
 };

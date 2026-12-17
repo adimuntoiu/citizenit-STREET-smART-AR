@@ -1037,6 +1037,104 @@
 							</button>
 							<button
 								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'ana',
+										'Ana',
+										'artizART',
+										'/demo/models/ana.glb',
+										2400 / 1080
+									)}
+								class="rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Ana
+							</button>
+							<button
+								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'debra',
+										'Debra',
+										'artizART',
+										'/demo/models/debra.glb',
+										1329 / 765
+									)}
+								class="rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Debra
+							</button>
+							<button
+								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'colibri1',
+										'Colibri 1',
+										'artizART',
+										'/demo/models/colibri1.glb',
+										2400 / 1080
+									)}
+								class="rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Colibri 1
+							</button>
+							<button
+								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'colibri2',
+										'Colibri 2',
+										'artizART',
+										'/demo/models/colibri2.glb',
+										2400 / 1080
+									)}
+								class="rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Colibri 2
+							</button>
+							<button
+								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'EdiBuhai_1',
+										'Edi Buhai 1',
+										'Edi Buhai',
+										'/demo/models/EdiBuhai_1.glb',
+										1820 / 2730
+									)}
+								class="col-span-2 rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Edi Buhai 1
+							</button>
+							<button
+								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'neam-furat-caciula-2',
+										'Neam Furat Caciula 2',
+										'artizART',
+										'/demo/models/neam%20furat%20caciula%202.glb',
+										2400 / 1080
+									)}
+								class="rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Caciula 2
+							</button>
+							<button
+								type="button"
+								onclick={() =>
+									scanner.simulate(
+										'neam-furat-caciula-3',
+										'Neam Furat Caciula 3',
+										'artizART',
+										'/demo/models/neam%20furat%20caciula%203.glb',
+										2400 / 1080
+									)}
+								class="rounded border border-white/10 bg-zinc-800/80 px-2 py-1 text-center font-medium text-zinc-200 hover:bg-zinc-700"
+							>
+								Caciula 3
+							</button>
+							<button
+								type="button"
 								onclick={() => scanner.simulatePair('irlo1', 'irlo2')}
 								class="col-span-2 rounded border border-emerald-500/35 bg-emerald-950/40 px-2 py-1.5 text-center font-bold text-emerald-300 hover:bg-emerald-900/50"
 							>

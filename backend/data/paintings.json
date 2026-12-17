@@ -82,5 +82,54 @@
     "artist": "artizART",
     "image": "neam furat caciula 1.png",
     "model_path": "/demo/models/neam%20furat%20caciula%201.glb"
+  },
+  {
+    "id": "ana",
+    "title": "Ana",
+    "artist": "artizART",
+    "image": "ana.jpg",
+    "model_path": "/demo/models/ana.glb"
+  },
+  {
+    "id": "colibri1",
+    "title": "Colibri 1",
+    "artist": "artizART",
+    "image": "colibri1.jpg",
+    "model_path": "/demo/models/colibri1.glb"
+  },
+  {
+    "id": "colibri2",
+    "title": "Colibri 2",
+    "artist": "artizART",
+    "image": "colibri2.jpg",
+    "model_path": "/demo/models/colibri2.glb"
+  },
+  {
+    "id": "debra",
+    "title": "Debra",
+    "artist": "artizART",
+    "image": "debra.png",
+    "model_path": "/demo/models/debra.glb"
+  },
+  {
+    "id": "EdiBuhai_1",
+    "title": "Edi Buhai 1",
+    "artist": "Edi Buhai",
+    "image": "EdiBuhai_1.jpg",
+    "model_path": "/demo/models/EdiBuhai_1.glb"
+  },
+  {
+    "id": "neam-furat-caciula-2",
+    "title": "Neam Furat Caciula 2",
+    "artist": "artizART",
+    "image": "neam furat caciula 2.jpg",
+    "model_path": "/demo/models/neam%20furat%20caciula%202.glb"
+  },
+  {
+    "id": "neam-furat-caciula-3",
+    "title": "Neam Furat Caciula 3",
+    "artist": "artizART",
+    "image": "neam furat caciula 3.png",
+    "model_path": "/demo/models/neam%20furat%20caciula%203.glb"
   }
 ]

@@ -90,6 +90,48 @@ _SUPABASE_ALIASES = {
         "artizART",
         "/demo/models/neam%20furat%20caciula%201.glb",
     ),
+    "ana": (
+        "ana",
+        "Ana",
+        "artizART",
+        "/demo/models/ana.glb",
+    ),
+    "colibri1": (
+        "colibri1",
+        "Colibri 1",
+        "artizART",
+        "/demo/models/colibri1.glb",
+    ),
+    "colibri2": (
+        "colibri2",
+        "Colibri 2",
+        "artizART",
+        "/demo/models/colibri2.glb",
+    ),
+    "debra": (
+        "debra",
+        "Debra",
+        "artizART",
+        "/demo/models/debra.glb",
+    ),
+    "EdiBuhai_1": (
+        "EdiBuhai_1",
+        "Edi Buhai 1",
+        "Edi Buhai",
+        "/demo/models/EdiBuhai_1.glb",
+    ),
+    "neam-furat-caciula-2": (
+        "neam-furat-caciula-2",
+        "Neam Furat Caciula 2",
+        "artizART",
+        "/demo/models/neam%20furat%20caciula%202.glb",
+    ),
+    "neam-furat-caciula-3": (
+        "neam-furat-caciula-3",
+        "Neam Furat Caciula 3",
+        "artizART",
+        "/demo/models/neam%20furat%20caciula%203.glb",
+    ),
 }
 
 

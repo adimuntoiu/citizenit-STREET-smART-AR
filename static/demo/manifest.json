@@ -395,6 +395,313 @@
         "pivot": "front",
         "depthScale": 1
       }
+    },
+    {
+      "id": "ana",
+      "name": "Ana",
+      "aliases": [
+        "ana"
+      ],
+      "imageTargetUrl": "/demo/ana.jpg",
+      "imageSize": [
+        1080,
+        2400
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/ana.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
+    },
+    {
+      "id": "colibri1",
+      "name": "Colibri 1",
+      "aliases": [
+        "colibri1",
+        "colibri-1"
+      ],
+      "imageTargetUrl": "/demo/colibri1.jpg",
+      "imageSize": [
+        1080,
+        2400
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/colibri1.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
+    },
+    {
+      "id": "colibri2",
+      "name": "Colibri 2",
+      "aliases": [
+        "colibri2",
+        "colibri-2"
+      ],
+      "imageTargetUrl": "/demo/colibri2.jpg",
+      "imageSize": [
+        1080,
+        2400
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/colibri2.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
+    },
+    {
+      "id": "debra",
+      "name": "Debra",
+      "aliases": [
+        "debra"
+      ],
+      "imageTargetUrl": "/demo/debra.png",
+      "imageSize": [
+        765,
+        1329
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/debra.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
+    },
+    {
+      "id": "EdiBuhai_1",
+      "name": "Edi Buhai 1",
+      "aliases": [
+        "edibuhai-1",
+        "edibuhai_1",
+        "edi-buhai-1"
+      ],
+      "imageTargetUrl": "/demo/EdiBuhai_1.jpg",
+      "imageSize": [
+        2730,
+        1820
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/EdiBuhai_1.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
+    },
+    {
+      "id": "neam-furat-caciula-2",
+      "name": "Neam Furat Caciula 2",
+      "aliases": [
+        "neam furat caciula 2",
+        "neam_furat_caciula_2"
+      ],
+      "imageTargetUrl": "/demo/neam%20furat%20caciula%202.jpg",
+      "imageSize": [
+        1080,
+        2400
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/neam%20furat%20caciula%202.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
+    },
+    {
+      "id": "neam-furat-caciula-3",
+      "name": "Neam Furat Caciula 3",
+      "aliases": [
+        "neam furat caciula 3",
+        "neam_furat_caciula_3"
+      ],
+      "imageTargetUrl": "/demo/neam%20furat%20caciula%203.png",
+      "imageSize": [
+        1080,
+        2400
+      ],
+      "edges": {
+        "top": "A",
+        "right": "B",
+        "bottom": "D",
+        "left": "C"
+      },
+      "singleModel": {
+        "url": "/demo/models/neam%20furat%20caciula%203.glb",
+        "mode": "overlay",
+        "scale": 1,
+        "fitDimension": "width",
+        "fitFraction": 1,
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "axisConvention": "yUp",
+        "flip": [
+          false,
+          false,
+          false
+        ],
+        "pivot": "front",
+        "depthScale": 1
+      }
     }
   ],
   "seamRules": [
