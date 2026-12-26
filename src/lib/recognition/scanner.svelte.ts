@@ -10,7 +10,8 @@ import { OpticalFlowTracker } from './opticalFlowTracker';
 
 const DETECT_INTERVAL_IDLE_MS = 60;
 const DETECT_INTERVAL_LOCKED_MS = 110;
-const DEFAULT_HOLD_MS = 500;
+const DEFAULT_HOLD_MS = 2500;
+const FLOW_OCCLUSION_FREEZE_MS = 450;
 const SMOOTHING = 0.75;
 // If vertex 0 jumped further than ~35% of screen width (e.g. a 90°/180° step), snap instead of linear lerping across the square.
 const SNAP_JUMP_THRESHOLD_SQ = 0.35 * 0.35;
@@ -121,6 +122,9 @@ export class PaintingScanner {
 			let trackedAny = false;
 			const nextPaintings = this.paintings.map((p) => {
 				if (p.isMirrored) return p;
+				// Freeze corners if server detection has gone stale (e.g. a car passing in front)
+				// so optical flow does not drag the 3D model with the occluding object.
+				if (now - p.lastSeenAt > FLOW_OCCLUSION_FREEZE_MS) return p;
 				const nextCorners = this.flowTracker.trackPainting(p.id);
 				if (!nextCorners) return p;
 				trackedAny = true;
@@ -160,7 +164,7 @@ export class PaintingScanner {
 		this.errorMessage = null;
 
 		try {
-			this.capturer ??= new FrameCapturer(384, 0.72);
+			this.capturer ??= new FrameCapturer(640, 0.78);
 			this.stream = await startRearCamera(videoEl);
 		} catch (err) {
 			if (err instanceof CameraSetupError) {
@@ -267,11 +271,14 @@ export class PaintingScanner {
 			} catch (err) {
 				if (err instanceof DOMException && err.name === 'AbortError') return;
 				if (err instanceof BackendUnreachableError) {
-					this.paintings = [];
+					const now = performance.now();
 					this.rawPaintings = [];
-					this.status = 'backend_unreachable';
-					this.errorMessage = 'Cannot reach the detection backend.';
-					this.onDetectionSample?.([], performance.now());
+					this.paintings = this.paintings.filter((p) => now - p.lastSeenAt <= this.holdMs);
+					if (this.paintings.length === 0) {
+						this.status = 'backend_unreachable';
+						this.errorMessage = 'Cannot reach the detection backend.';
+					}
+					this.onDetectionSample?.(this.paintings, now);
 				}
 			}
 			const interval =
@@ -300,7 +307,8 @@ export class PaintingScanner {
 								model_path: result.model_path ?? result.model_url,
 								rotation_deg: result.rotation_deg,
 								snapped_rotation_deg: result.snapped_rotation_deg,
-								pose: result.pose
+								pose: result.pose,
+								is_mirrored: result.is_mirrored
 							}
 						]
 					: [];

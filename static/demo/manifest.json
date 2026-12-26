@@ -10,7 +10,7 @@
   "animation": {
     "loadingDurationMs": 1200,
     "stateDebounceFrames": 2,
-    "dropHoldMs": 800,
+    "dropHoldMs": 3500,
     "crossFadeDurationMs": 400
   },
   "canvases": [

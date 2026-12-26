@@ -350,51 +350,60 @@ def _build_asift_bank(gray_ref: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     Builds a multi-scale + affine perspective-tilted (ASIFT) RootSIFT keypoint bank
     for a reference painting at startup.
-    Includes smoothed coarse/medium scales (so distant or blurry webcam views match)
-    and X, Y, and ±45° diagonal foreshortened views (so 3D camera tilts up to ~55° match).
+    Includes fine-to-coarse scales (so distant street views match) and X, Y, and
+    ±45° diagonal foreshortened views preserving reference aspect ratio (so 3D camera
+    tilts up to ~63° match even on wide/tall murals).
     """
     h, w = gray_ref.shape[:2]
-    sift_iso = cv2.SIFT_create(nfeatures=320, contrastThreshold=0.022, edgeThreshold=12)
-    sift_tilt = cv2.SIFT_create(nfeatures=220, contrastThreshold=0.022, edgeThreshold=12)
+    sift_iso = cv2.SIFT_create(nfeatures=360, contrastThreshold=0.020, edgeThreshold=12)
+    sift_tilt = cv2.SIFT_create(nfeatures=240, contrastThreshold=0.020, edgeThreshold=12)
 
     pts_all: list[np.ndarray] = []
     des_all: list[np.ndarray] = []
 
-    # 1. Multi-scale isotropic pyramid (from medium-fine down to 68px distant view)
-    for scale in (0.68, 0.40, 0.24, 0.14):
-        sw, sh = max(32, round(w * scale)), max(32, round(h * scale))
+    def add_scaled(sx: float, sy: float, detector_obj: cv2.SIFT) -> None:
+        sw, sh = round(w * sx), round(h * sy)
+        # Skip views that collapse too small; clamping to a fixed minimum distorts
+        # aspect ratio on very wide/tall murals (e.g. 4:1 banners).
+        if sw < 28 or sh < 28:
+            return
         im = cv2.resize(gray_ref, (sw, sh), interpolation=cv2.INTER_AREA)
         im = cv2.GaussianBlur(im, (3, 3), 0.65)
-        kps, des = sift_iso.detectAndCompute(im, None)
+        kps, des = detector_obj.detectAndCompute(im, None)
         rdes = _rootsift(des)
         if rdes is not None and kps:
             pts = np.float32([k.pt for k in kps]) * np.float32([w / sw, h / sh])
             pts_all.append(pts)
             des_all.append(rdes)
 
-    # 2. Axis-aligned foreshortened (3D tilted) views along X and Y
-    for sx, sy in ((0.42, 0.25), (0.25, 0.42), (0.28, 0.16), (0.16, 0.28)):
-        sw, sh = max(32, round(w * sx)), max(32, round(h * sy))
-        im = cv2.resize(gray_ref, (sw, sh), interpolation=cv2.INTER_AREA)
-        im = cv2.GaussianBlur(im, (3, 3), 0.65)
-        kps, des = sift_tilt.detectAndCompute(im, None)
-        rdes = _rootsift(des)
-        if rdes is not None and kps:
-            pts = np.float32([k.pt for k in kps]) * np.float32([w / sw, h / sh])
-            pts_all.append(pts)
-            des_all.append(rdes)
+    # 1. Multi-scale isotropic pyramid (from near-full down to distant street view)
+    for scale in (0.90, 0.58, 0.36, 0.22, 0.14):
+        add_scaled(scale, scale, sift_iso)
 
-    # 3. Diagonal (±45°) foreshortened views for diagonal 3D perspective tilt
-    base_sz = 220
-    im_base = cv2.resize(gray_ref, (base_sz, base_sz), interpolation=cv2.INTER_AREA)
-    cx, cy = base_sz / 2.0, base_sz / 2.0
+    # 2. Axis-aligned foreshortened (3D tilted) views along X and Y (up to ~63° tilt)
+    for sx, sy in (
+        (0.65, 0.38),
+        (0.38, 0.65),
+        (0.62, 0.28),
+        (0.28, 0.62),
+        (0.42, 0.22),
+        (0.22, 0.42),
+    ):
+        add_scaled(sx, sy, sift_tilt)
+
+    # 3. Diagonal (±45°) foreshortened views preserving aspect ratio
+    base_long = 280
+    b_scale = min(1.0, base_long / max(w, h))
+    bw, bh = max(32, round(w * b_scale)), max(32, round(h * b_scale))
+    im_base = cv2.resize(gray_ref, (bw, bh), interpolation=cv2.INTER_AREA)
+    cx, cy = bw / 2.0, bh / 2.0
     for angle in (45.0, -45.0):
         M_rot = cv2.getRotationMatrix2D((cx, cy), angle, 1.0)
-        # Squeeze Y axis by 0.60 around center to simulate 53° diagonal tilt
-        S_mat = np.float32([[1.0, 0.0, 0.0], [0.0, 0.60, cy * 0.40]])
+        # Squeeze Y axis by 0.55 around center to simulate ~56° diagonal tilt
+        S_mat = np.float32([[1.0, 0.0, 0.0], [0.0, 0.55, cy * 0.45]])
         M_aff = S_mat @ np.vstack([M_rot, [0.0, 0.0, 1.0]])
         tilted = cv2.warpAffine(
-            im_base, M_aff, (base_sz, base_sz), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE
+            im_base, M_aff, (bw, bh), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE
         )
         tilted = cv2.GaussianBlur(tilted, (3, 3), 0.65)
         kps, des = sift_tilt.detectAndCompute(tilted, None)
@@ -405,12 +414,12 @@ def _build_asift_bank(gray_ref: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
             unwarped = cv2.transform(raw_pts, M_inv).reshape(-1, 2)
             valid = (
                 (unwarped[:, 0] >= 2)
-                & (unwarped[:, 0] <= base_sz - 2)
+                & (unwarped[:, 0] <= bw - 2)
                 & (unwarped[:, 1] >= 2)
-                & (unwarped[:, 1] <= base_sz - 2)
+                & (unwarped[:, 1] <= bh - 2)
             )
             if np.any(valid):
-                pts = unwarped[valid] * np.float32([w / base_sz, h / base_sz])
+                pts = unwarped[valid] * np.float32([w / bw, h / bh])
                 pts_all.append(pts)
                 des_all.append(rdes[valid])
 
@@ -865,7 +874,7 @@ class PaintingDetector:
     """
 
     def __init__(self) -> None:
-        self.sift_frame = cv2.SIFT_create(nfeatures=650, contrastThreshold=0.026, edgeThreshold=12)
+        self.sift_frame = cv2.SIFT_create(nfeatures=1000, contrastThreshold=0.022, edgeThreshold=12)
         self.refs: list[dict[str, Any]] = []
         self.source = "none"
 
@@ -875,7 +884,7 @@ class PaintingDetector:
         self.source = source
 
         for item, bgr in catalog:
-            bgr, _ = _resize_long_side(bgr, 480)
+            bgr, _ = _resize_long_side(bgr, 640)
             gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
 
             pts_asift, des_asift = _build_asift_bank(gray)
@@ -1013,16 +1022,16 @@ class PaintingDetector:
         if ref_des is None or len(ref_pts) < 12 or len(frame_pts) < 8:
             return None
 
-        # Fast vectorized BLAS cosine similarity -> L2 distance for RootSIFT unit vectors
+        # Fast vectorized BLAS cosine similarity -> L2 distance for RootSIFT unit vectors.
+        # Two-pass argmax/max is ~5x faster than np.argpartition for exact top-2 per row.
         sims = ref_des @ frame_des_r.T
-        idx_part = np.argpartition(sims, -2, axis=1)[:, -2:]
-        s_top2 = np.take_along_axis(sims, idx_part, axis=1)
-        d_top2 = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * s_top2))
-
-        swap = d_top2[:, 0] > d_top2[:, 1]
-        d1 = np.where(swap, d_top2[:, 1], d_top2[:, 0])
-        d2 = np.where(swap, d_top2[:, 0], d_top2[:, 1])
-        best_f = np.where(swap, idx_part[:, 1], idx_part[:, 0])
+        best_f = np.argmax(sims, axis=1)
+        row_idx = np.arange(sims.shape[0])
+        s1 = sims[row_idx, best_f]
+        sims[row_idx, best_f] = -2.0
+        s2 = np.max(sims, axis=1)
+        d1 = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * s1))
+        d2 = np.sqrt(np.maximum(0.0, 2.0 - 2.0 * s2))
 
         good_mask = d1 < 0.79 * d2
         if int(np.sum(good_mask)) < 8:
@@ -1032,7 +1041,7 @@ class PaintingDetector:
         dst = frame_pts[best_f[good_mask]].reshape(-1, 1, 2)
 
         method = getattr(cv2, "USAC_MAGSAC", cv2.RANSAC)
-        homography, mask = cv2.findHomography(src, dst, method, 5.0)
+        homography, mask = cv2.findHomography(src, dst, method, 6.0)
         if homography is None or mask is None:
             return None
 
@@ -1053,15 +1062,24 @@ class PaintingDetector:
         # Positive signed area in image coords (x right, y down) confirms CW order and non-mirrored face
         signed_area = float(cv2.contourArea(corners.reshape(-1, 1, 2), oriented=True))
         frame_area = fw * fh
-        if signed_area < 0.008 * frame_area or signed_area > 4.0 * frame_area:
+        if signed_area < 0.004 * frame_area or signed_area > 5.0 * frame_area:
             return None
 
         sides = [float(np.linalg.norm(corners[(i + 1) % 4] - corners[i])) for i in range(4)]
-        if min(sides) < 0.05 * min(fw, fh) or max(sides) / (min(sides) + 1e-5) > 2.6:
+        if min(sides) < 0.03 * min(fw, fh):
             return None
-        if max(sides[0] / (sides[2] + 1e-5), sides[2] / (sides[0] + 1e-5)) > 2.1:
+
+        # Compare projected scale along reference width vs height so wide/tall murals
+        # (e.g. 4.2:1 banners or 1:2.3 portraits) are not rejected even under steep tilt.
+        w_scale = max(1e-5, 0.5 * (sides[0] + sides[2]) / max(1.0, float(w)))
+        h_scale = max(1e-5, 0.5 * (sides[1] + sides[3]) / max(1.0, float(h)))
+        if max(w_scale / h_scale, h_scale / w_scale) > 3.6:
             return None
-        if max(sides[1] / (sides[3] + 1e-5), sides[3] / (sides[1] + 1e-5)) > 2.1:
+
+        # Opposite sides diverge under strong perspective, but cannot collapse to a sliver
+        if max(sides[0] / (sides[2] + 1e-5), sides[2] / (sides[0] + 1e-5)) > 2.6:
+            return None
+        if max(sides[1] / (sides[3] + 1e-5), sides[3] / (sides[1] + 1e-5)) > 2.6:
             return None
 
         # Preserve canonical [TL, TR, BR, BL] corner order to retain physical rotation lock (0/90/180/270°)
@@ -1071,7 +1089,8 @@ class PaintingDetector:
         found_paintings: list[dict[str, Any]] = []
 
         # 1. Multi-Scale ASIFT + RootSIFT + USAC_MAGSAC homography path
-        bgr_sift, _ = _resize_long_side(bgr_raw, 384)
+        sift_side = min(640, max(384, settings.frame_max_side))
+        bgr_sift, _ = _resize_long_side(bgr_raw, sift_side)
         fhs, fws = bgr_sift.shape[:2]
         gray_sift = cv2.cvtColor(bgr_sift, cv2.COLOR_BGR2GRAY)
         kps, des = self.sift_frame.detectAndCompute(gray_sift, None)

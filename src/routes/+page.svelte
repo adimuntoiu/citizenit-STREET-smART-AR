@@ -8,7 +8,7 @@
 		type CalibrationGestureMode
 	} from '#lib/3d/ModelARCanvas.svelte';
 	import Model3DModal from '#lib/3d/Model3DModal.svelte';
-	import { formatBytes, preloadManifestModels, preloadPairModels } from '#lib/3d/modelLoader';
+	import { formatBytes, preloadPairModels } from '#lib/3d/modelLoader';
 	import type { ModelAlignmentMode } from '#lib/3d/landmarkAlignment';
 	import { composeCalibrationRotation } from '#lib/3d/modelNormalization';
 	import {
@@ -488,7 +488,6 @@
 			manifest = loaded;
 			scanner.holdMs = loaded.animation.dropHoldMs;
 			stateMachine.updateConfig(loaded.animation);
-			void preloadManifestModels(loaded);
 		} catch (err) {
 			manifestError = err instanceof Error ? err.message : 'Failed to load demo manifest';
 		}

@@ -16,6 +16,7 @@ export interface DetectedPainting {
 	rotation_deg?: number;
 	snapped_rotation_deg?: number;
 	pose?: Pose6DoF | null;
+	is_mirrored?: boolean;
 }
 
 /** Response of POST /api/recognize. Supports both multi-painting and single-painting formats. */
@@ -33,6 +34,7 @@ export interface DetectionResponse {
 	rotation_deg?: number;
 	snapped_rotation_deg?: number;
 	pose?: Pose6DoF | null;
+	is_mirrored?: boolean;
 }
 
 export type ScannerStatus =
