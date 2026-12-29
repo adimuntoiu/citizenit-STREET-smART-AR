@@ -1,0 +1,179 @@
+{
+  "version": "1.0.0",
+  "project": "Citizenit STREET smART Arad — 3D Mural Tour",
+  "defaultMuralId": "debza",
+  "murals": [
+    {
+      "id": "debza",
+      "index": 2,
+      "total": 10,
+      "title": "Manga Turfu",
+      "artist": "DEBZA",
+      "location": "Str. Grigore Alexandrescu, Arad",
+      "gps": { "lat": 46.168062, "lng": 21.316652, "radiusMeters": 60 },
+      "physicalWidthMeters": 5.5,
+      "ready": true,
+      "referenceImage": {
+        "url": "./targets/debza_ref.png",
+        "width": 765,
+        "height": 1329
+      },
+      "targetMindUrl": "./targets/debza.mind",
+      "zones": [
+        { "name": "FULL", "y0": 0.0, "y1": 1.0 },
+        { "name": "TOP", "y0": 0.0, "y1": 0.58 },
+        { "name": "MIDDLE", "y0": 0.21, "y1": 0.79 },
+        { "name": "BOTTOM", "y0": 0.42, "y1": 1.0 }
+      ],
+      "model": {
+        "url": "./models/debza.glb?v=2",
+        "depthScale": 1.0,
+        "scale": 1.0,
+        "offset": [0.0, 0.0, 0.0],
+        "rotationDeg": [0.0, 0.0, 0.0],
+        "shadowOpacity": 0.42,
+        "blankWallEnabled": false,
+        "blankWallColor": "#e4cde2",
+        "occlusionEnabled": false,
+        "occlusionThreshold": 0.62,
+        "lightDirection": [0.45, 0.85, 1.1]
+      }
+    },
+    {
+      "id": "bogdan_scutaru",
+      "index": 6,
+      "total": 10,
+      "title": "Sacru / Profan",
+      "artist": "Bogdan Scutaru",
+      "location": "Str. Grigore Alexandrescu, Arad",
+      "gps": { "lat": 46.167836, "lng": 21.316529, "radiusMeters": 60 },
+      "physicalWidthMeters": 5.0,
+      "ready": true,
+      "referenceImage": {
+        "url": "./targets/bogdan_scutaru_ref.png",
+        "width": 1624,
+        "height": 3795
+      },
+      "targetMindUrl": "./targets/bogdan_scutaru.mind",
+      "zones": [
+        { "name": "FULL", "y0": 0.0, "y1": 1.0 },
+        { "name": "TOP", "y0": 0.0, "y1": 0.58 },
+        { "name": "MIDDLE", "y0": 0.21, "y1": 0.79 },
+        { "name": "BOTTOM", "y0": 0.42, "y1": 1.0 }
+      ],
+      "model": {
+        "url": "./models/bogdan_scutaru.glb",
+        "depthScale": 1.0,
+        "scale": 1.0,
+        "offset": [0.0, 0.0, 0.0],
+        "rotationDeg": [0.0, 0.0, 0.0],
+        "shadowOpacity": 0.42,
+        "blankWallEnabled": false,
+        "blankWallColor": "#1d222c",
+        "occlusionEnabled": false,
+        "occlusionThreshold": 0.62,
+        "lightDirection": [0.45, 0.85, 1.1]
+      }
+    },
+    {
+      "id": "apolo",
+      "index": 3,
+      "total": 10,
+      "title": "Daphne și Apollo",
+      "artist": "Matei Păcurar",
+      "location": "Stadionul Gloria, Arad",
+      "gps": { "lat": 46.168419, "lng": 21.322864, "radiusMeters": 80 },
+      "physicalWidthMeters": 14.0,
+      "ready": true,
+      "referenceImage": { "url": "./targets/apolo_ref.png", "width": 3268, "height": 777 },
+      "targetMindUrl": "./targets/apolo.mind",
+      "model": {
+        "url": "./models/apolo.glb",
+        "depthScale": 1.0,
+        "scale": 1.0,
+        "offset": [0, 0, 0],
+        "rotationDeg": [0, 0, 0],
+        "shadowOpacity": 0.42,
+        "blankWallEnabled": false,
+        "blankWallColor": "#d9d4cc",
+        "occlusionEnabled": false,
+        "occlusionThreshold": 0.62,
+        "lightDirection": [0.45, 0.85, 1.1]
+      }
+    },
+    {
+      "id": "cactus",
+      "index": 8,
+      "total": 10,
+      "title": "Cactus Hamsa",
+      "artist": "Brothers of Light",
+      "location": "Str. Grigore Alexandrescu nr. 5, Arad",
+      "gps": { "lat": 46.1684, "lng": 21.316545, "radiusMeters": 60 },
+      "physicalWidthMeters": 6.0,
+      "ready": true,
+      "referenceImage": { "url": "./targets/cactus_ref.jpg", "width": 1930, "height": 2356 },
+      "targetMindUrl": "./targets/cactus.mind",
+      "model": {
+        "url": "./models/cactus.glb",
+        "depthScale": 1.0,
+        "scale": 1.0,
+        "offset": [0, 0, 0],
+        "rotationDeg": [0, 0, 0],
+        "shadowOpacity": 0.42,
+        "blankWallEnabled": false,
+        "blankWallColor": "#1d5fa8",
+        "occlusionEnabled": false,
+        "occlusionThreshold": 0.62,
+        "lightDirection": [0.45, 0.85, 1.1]
+      }
+    },
+    {
+      "id": "edibuhai",
+      "index": 7,
+      "total": 10,
+      "title": "Edi Buhai & Alex Buhai",
+      "artist": "Eduard Constantin & Alexandru Buhai",
+      "location": "Str. Desseanu nr. 8, Arad",
+      "gps": { "lat": 46.17307, "lng": 21.309979, "radiusMeters": 60 },
+      "physicalWidthMeters": 7.0,
+      "ready": true,
+      "referenceImage": { "url": "./targets/edibuhai_ref.jpg", "width": 2730, "height": 1820 },
+      "targetMindUrl": "./targets/edibuhai.mind",
+      "model": {
+        "url": "./models/edibuhai.glb",
+        "depthScale": 1.0,
+        "scale": 1.0,
+        "offset": [0, 0, 0],
+        "rotationDeg": [0, 0, 0],
+        "shadowOpacity": 0.42,
+        "blankWallEnabled": false,
+        "blankWallColor": "#e5e5e5",
+        "occlusionEnabled": false,
+        "occlusionThreshold": 0.62,
+        "lightDirection": [0.45, 0.85, 1.1]
+      }
+    },
+    {
+      "id": "irlo",
+      "index": 1,
+      "total": 10,
+      "title": "Neam furat căciula",
+      "artist": "IRLO",
+      "location": "Str. Nicolae Bălcescu / Bd. Dragalina, Arad",
+      "gps": { "lat": 46.170346, "lng": 21.319784, "radiusMeters": 80 },
+      "physicalWidthMeters": 10.0,
+      "ready": false,
+      "referenceImage": { "url": "../Irlo1.jpg", "width": 983, "height": 1670 },
+      "targetMindUrl": "./targets/irlo.mind",
+      "model": {
+        "url": "./models/irlo.glb",
+        "depthScale": 1.0,
+        "scale": 1.0,
+        "offset": [0, 0, 0],
+        "rotationDeg": [0, 0, 0],
+        "shadowOpacity": 0.35,
+        "lightDirection": [0.45, 0.85, 1.1]
+      }
+    }
+  ]
+}

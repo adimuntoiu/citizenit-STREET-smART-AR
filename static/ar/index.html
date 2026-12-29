@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+	<title>CITIZENIT ARAD • 3D Mural Tour (WebAR PoC)</title>
+	<script type="importmap">
+	{
+		"imports": {
+			"three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+			"three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+			"mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+		}
+	}
+	</script>
+	<style>
+		:root {
+			--lime: #97d700;
+			--bg: #0a0a0c;
+			--glass: rgba(10, 10, 14, 0.68);
+			--border: rgba(255, 255, 255, 0.16);
+		}
+		* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+		html, body {
+			margin: 0; padding: 0; width: 100%; height: 100%;
+			overflow: hidden; background: var(--bg); color: #fff;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+		}
+		#stage {
+			position: fixed; inset: 0; width: 100%; height: 100%;
+			touch-action: none;
+		}
+		#stage video, #stage canvas {
+			position: absolute !important; inset: 0;
+		}
+
+		/* Top HUD matching reference mockup */
+		.hud-top {
+			position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+			padding: max(14px, env(safe-area-inset-top)) 16px 14px;
+			background: linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 100%);
+			display: flex; align-items: center; justify-content: space-between; gap: 10px;
+			pointer-events: none;
+		}
+		.hud-top button, .hud-top a { pointer-events: auto; }
+		.icon-btn {
+			width: 40px; height: 40px; border-radius: 10px;
+			border: 1px solid var(--border); background: var(--glass);
+			color: #fff; display: grid; place-items: center; cursor: pointer;
+			backdrop-filter: blur(10px); text-decoration: none;
+		}
+		.icon-btn:hover { border-color: var(--lime); color: var(--lime); }
+		.title-block { text-align: center; flex: 1; min-width: 0; }
+		.title-eyebrow {
+			font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+			text-transform: uppercase; color: rgba(255,255,255,0.92);
+		}
+		.title-sub {
+			font-size: 11px; letter-spacing: 0.08em; margin-top: 2px;
+			color: rgba(255,255,255,0.68); text-transform: uppercase;
+		}
+
+		/* Corner framing brackets */
+		.reticle {
+			position: fixed; inset: 74px 20px 88px; z-index: 20;
+			pointer-events: none; transition: opacity 320ms ease;
+		}
+		.reticle.locked { opacity: 0.28; }
+		.corner {
+			position: absolute; width: 26px; height: 26px;
+			border-color: rgba(255,255,255,0.72); border-style: solid; border-width: 0;
+		}
+		.c-tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 8px; }
+		.c-tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 8px; }
+		.c-bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 8px; }
+		.c-br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 8px; }
+
+		/* Bottom HUD */
+		.hud-bottom {
+			position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+			padding: 12px 16px max(18px, env(safe-area-inset-bottom));
+			background: linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0) 100%);
+			display: flex; flex-direction: column; align-items: center; gap: 10px;
+			pointer-events: none;
+		}
+		.mode-switch {
+			display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px;
+			background: var(--glass); border: 1px solid var(--border);
+			backdrop-filter: blur(12px); pointer-events: auto;
+		}
+		.mode-btn {
+			border: 0; background: transparent; color: rgba(255,255,255,0.72);
+			font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+			padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: all 180ms;
+		}
+		.mode-btn.active { background: var(--lime); color: #0a0a0a; }
+		.hint-pill {
+			font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+			color: rgba(255,255,255,0.86); text-shadow: 0 1px 6px rgba(0,0,0,0.8);
+		}
+		.error-banner {
+			max-width: 440px; padding: 10px 14px; border-radius: 12px;
+			background: rgba(185, 28, 28, 0.9); border: 1px solid rgba(255,255,255,0.2);
+			font-size: 12px; line-height: 1.45; text-align: center; pointer-events: auto;
+			display: none;
+		}
+		.error-banner a { color: #fef08a; font-weight: 700; }
+
+		/* Calibration Drawer */
+		.cal-drawer {
+			position: fixed; right: 14px; top: 68px; z-index: 40; width: 268px;
+			background: rgba(12, 12, 16, 0.92); border: 1px solid var(--border);
+			border-radius: 14px; padding: 14px; backdrop-filter: blur(14px);
+			display: none; font-size: 12px;
+		}
+		.cal-drawer.open { display: block; }
+		.cal-row { margin-bottom: 10px; }
+		.cal-row label { display: flex; justify-content: space-between; color: rgba(255,255,255,0.8); margin-bottom: 4px; }
+		.cal-row input[type=range] { width: 100%; accent-color: var(--lime); }
+		.cal-actions { display: flex; gap: 6px; margin-top: 8px; }
+		.cal-btn {
+			flex: 1; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border);
+			background: rgba(255,255,255,0.08); color: #fff; font-size: 11px; cursor: pointer;
+		}
+		.cal-btn.primary { background: var(--lime); color: #0a0a0a; border-color: var(--lime); font-weight: 700; }
+	</style>
+</head>
+<body>
+	<div id="stage"></div>
+
+	<header class="hud-top">
+		<a class="icon-btn" href="../index.html" title="Înapoi la harta STREET smART" aria-label="Înapoi la hartă">
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+				<polyline points="15 18 9 12 15 6"></polyline>
+			</svg>
+		</a>
+		<div class="title-block">
+			<div class="title-eyebrow">CITIZENIT ARAD &bull; 3D MURAL TOUR</div>
+			<select id="mural-select" aria-label="Select mural" style="margin-top:3px; background:rgba(10,10,14,0.72); color:#fff; border:1px solid var(--border); border-radius:8px; padding:3px 10px; font-size:11px; letter-spacing:0.06em; text-transform:uppercase; pointer-events:auto; cursor:pointer;"></select>
+		</div>
+		<button class="icon-btn" id="cal-toggle" title="Calibration" aria-label="Calibration">
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+				<circle cx="12" cy="12" r="3"></circle>
+				<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+			</svg>
+		</button>
+	</header>
+
+	<div class="reticle" id="reticle">
+		<div class="corner c-tl"></div>
+		<div class="corner c-tr"></div>
+		<div class="corner c-bl"></div>
+		<div class="corner c-br"></div>
+	</div>
+
+	<aside class="cal-drawer" id="cal-drawer">
+		<div style="font-weight:700; margin-bottom:10px; color:var(--lime); letter-spacing:0.06em;">RELIEF CALIBRATION</div>
+		<div class="cal-row">
+			<label><span>Relief Depth</span><span id="val-depth">1.00×</span></label>
+			<input id="sl-depth" type="range" min="0.2" max="2.2" step="0.05" value="1.0" />
+		</div>
+		<div class="cal-row">
+			<label><span>Scale</span><span id="val-scale">1.00×</span></label>
+			<input id="sl-scale" type="range" min="0.7" max="1.3" step="0.01" value="1.0" />
+		</div>
+		<div class="cal-row">
+			<label><span>Offset X</span><span id="val-ox">0.00</span></label>
+			<input id="sl-ox" type="range" min="-0.15" max="0.15" step="0.002" value="0" />
+		</div>
+		<div class="cal-row">
+			<label><span>Offset Y</span><span id="val-oy">0.00</span></label>
+			<input id="sl-oy" type="range" min="-0.15" max="0.15" step="0.002" value="0" />
+		</div>
+		<div class="cal-row">
+			<label><span>Wall Shadow</span><span id="val-shadow">38%</span></label>
+			<input id="sl-shadow" type="range" min="0" max="0.75" step="0.02" value="0.38" />
+		</div>
+		<div class="cal-row" style="border-top:1px solid var(--border); padding-top:10px; margin-top:10px;">
+			<label style="align-items:center;">
+				<span>Blank Wall (3D Only)</span>
+				<input id="chk-blank" type="checkbox" style="accent-color:var(--lime); width:16px; height:16px;" />
+			</label>
+		</div>
+		<div class="cal-row">
+			<label style="align-items:center;">
+				<span>Occlusion Mask (AR)</span>
+				<input id="chk-occ" type="checkbox" style="accent-color:var(--lime); width:16px; height:16px;" />
+			</label>
+		</div>
+		<div class="cal-row">
+			<label><span>Occlusion Threshold</span><span id="val-occ">0.62</span></label>
+			<input id="sl-occ" type="range" min="0.30" max="0.95" step="0.02" value="0.62" />
+		</div>
+		<div class="cal-actions">
+			<button class="cal-btn" id="btn-reset-cal">Reset</button>
+			<button class="cal-btn primary" id="btn-copy-cal">Copy JSON</button>
+		</div>
+	</aside>
+
+	<footer class="hud-bottom">
+		<div class="error-banner" id="error-banner"></div>
+		<div class="mode-switch">
+			<button class="mode-btn active" id="btn-mode-preview">3D Parallax Preview</button>
+			<button class="mode-btn" id="btn-mode-ar">Live AR Camera</button>
+		</div>
+		<div class="hint-pill" id="hint-text">DRAG TO EXPLORE 3D PERSPECTIVE</div>
+	</footer>
+
+	<script type="module">
+		import { ParallaxPreviewController, LiveARController } from './ar-engine.js';
+
+		const stage = document.getElementById('stage');
+		const reticle = document.getElementById('reticle');
+		const hintText = document.getElementById('hint-text');
+		const errorBanner = document.getElementById('error-banner');
+		const muralSelect = document.getElementById('mural-select');
+		const btnPreview = document.getElementById('btn-mode-preview');
+		const btnAR = document.getElementById('btn-mode-ar');
+		const calDrawer = document.getElementById('cal-drawer');
+		const calToggle = document.getElementById('cal-toggle');
+
+		const manifest = await fetch('./manifest.json').then((r) => r.json());
+		const urlParams = new URLSearchParams(location.search);
+		const muralId = urlParams.get('mural') || manifest.defaultMuralId;
+		const muralCfg = manifest.murals.find((m) => m.id === muralId) || manifest.murals[0];
+
+		for (const m of manifest.murals.filter((x) => x.ready)) {
+			const opt = document.createElement('option');
+			opt.value = m.id;
+			opt.textContent = `MURAL ${String(m.index).padStart(2, '0')}/${m.total} \u2022 ${m.artist.toUpperCase()}`;
+			if (m.id === muralCfg.id) opt.selected = true;
+			muralSelect.appendChild(opt);
+		}
+		muralSelect.addEventListener('change', () => {
+			const next = new URL(location.href);
+			next.searchParams.set('mural', muralSelect.value);
+			if (currentMode === 'ar') next.searchParams.set('mode', 'ar');
+			location.href = next.toString();
+		});
+
+		const liveParams = {
+			blankWallEnabled: false,
+			occlusionEnabled: false,
+			occlusionThreshold: 0.62,
+			...structuredClone(muralCfg.model)
+		};
+		let controller = null;
+		let currentMode = null;
+
+		function showError(msg) {
+			errorBanner.innerHTML = msg;
+			errorBanner.style.display = msg ? 'block' : 'none';
+		}
+
+		async function switchMode(mode) {
+			if (currentMode === mode) return;
+			currentMode = mode;
+			showError('');
+			controller?.stop();
+			controller = null;
+
+			btnPreview.classList.toggle('active', mode === 'preview');
+			btnAR.classList.toggle('active', mode === 'ar');
+
+			if (mode === 'preview') {
+				reticle.classList.add('locked');
+				hintText.textContent = 'DRAG OR SCROLL TO EXPLORE 3D PERSPECTIVE';
+				controller = new ParallaxPreviewController(stage, muralCfg, (st) => {
+					if (st === 'TRACKING_PREVIEW') {
+						hintText.textContent = 'DRAG TO EXPLORE 3D PERSPECTIVE';
+						controller.updateParams(liveParams);
+					} else {
+						hintText.textContent = st.toUpperCase();
+					}
+				});
+				try {
+					await controller.start();
+				} catch (err) {
+					showError(err.message);
+				}
+			} else {
+				reticle.classList.remove('locked');
+				hintText.textContent = 'STARTING AR CAMERA...';
+				controller = new LiveARController(
+					stage,
+					muralCfg,
+					(st) => {
+						hintText.textContent =
+							st === 'SCANNING' ? `POINT CAMERA AT THE ${muralCfg.artist.toUpperCase()} MURAL` : st.toUpperCase();
+					},
+					(found, zoneName) => {
+						reticle.classList.toggle('locked', found);
+						hintText.textContent = found
+							? `LOCKED (${zoneName || 'FULL'}) \u2022 MOVE PHONE TO EXPLORE 3D`
+							: `SCAN ANY PART OF THE ${muralCfg.artist.toUpperCase()} MURAL`;
+					}
+				);
+				try {
+					await controller.start();
+					controller.updateParams(liveParams);
+				} catch (err) {
+					showError(
+						`${err.message} <br/><a href="./compile-target.html">Open Target Compiler &rarr;</a>`
+					);
+					hintText.textContent = 'AR CAMERA UNAVAILABLE';
+				}
+			}
+		}
+
+		btnPreview.onclick = () => switchMode('preview');
+		btnAR.onclick = () => switchMode('ar');
+		calToggle.onclick = () => calDrawer.classList.toggle('open');
+
+		// Calibration sliders
+		const bindSlider = (id, valId, fmt, apply) => {
+			const el = document.getElementById(id);
+			const out = document.getElementById(valId);
+			el.addEventListener('input', () => {
+				const v = Number(el.value);
+				out.textContent = fmt(v);
+				apply(v);
+				controller?.updateParams(liveParams);
+			});
+		};
+		bindSlider('sl-depth', 'val-depth', (v) => `${v.toFixed(2)}\u00d7`, (v) => (liveParams.depthScale = v));
+		bindSlider('sl-scale', 'val-scale', (v) => `${v.toFixed(2)}\u00d7`, (v) => (liveParams.scale = v));
+		bindSlider('sl-ox', 'val-ox', (v) => v.toFixed(3), (v) => (liveParams.offset[0] = v));
+		bindSlider('sl-oy', 'val-oy', (v) => v.toFixed(3), (v) => (liveParams.offset[1] = v));
+		bindSlider('sl-shadow', 'val-shadow', (v) => `${Math.round(v * 100)}%`, (v) => (liveParams.shadowOpacity = v));
+		bindSlider('sl-occ', 'val-occ', (v) => v.toFixed(2), (v) => (liveParams.occlusionThreshold = v));
+		document.getElementById('chk-blank').addEventListener('change', (e) => {
+			liveParams.blankWallEnabled = e.target.checked;
+			controller?.updateParams(liveParams);
+		});
+		document.getElementById('chk-occ').addEventListener('change', (e) => {
+			liveParams.occlusionEnabled = e.target.checked;
+			controller?.updateParams(liveParams);
+		});
+
+		document.getElementById('btn-reset-cal').onclick = () => {
+			Object.assign(liveParams, structuredClone(muralCfg.model));
+			document.getElementById('sl-depth').value = liveParams.depthScale;
+			document.getElementById('sl-scale').value = liveParams.scale;
+			document.getElementById('sl-ox').value = liveParams.offset[0];
+			document.getElementById('sl-oy').value = liveParams.offset[1];
+			document.getElementById('sl-shadow').value = liveParams.shadowOpacity;
+			controller?.updateParams(liveParams);
+		};
+		document.getElementById('btn-copy-cal').onclick = async () => {
+			await navigator.clipboard?.writeText(JSON.stringify(liveParams, null, 2));
+			hintText.textContent = 'CALIBRATION JSON COPIED';
+		};
+
+		// Default to AR mode if ?mode=ar, else 3D Parallax Preview for instant desktop/mobile inspection
+		switchMode(urlParams.get('mode') === 'ar' ? 'ar' : 'preview');
+	</script>
+</body>
+</html>
