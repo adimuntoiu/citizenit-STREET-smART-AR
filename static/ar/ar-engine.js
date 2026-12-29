@@ -486,6 +486,34 @@ export class ParallaxPreviewController {
 		window.addEventListener('resize', this._onResize);
 	}
 
+	getZoomRange() {
+		const caps = this.videoTrack?.getCapabilities?.();
+		if (caps && typeof caps.zoom === 'object' && caps.zoom.max > caps.zoom.min) {
+			return { min: caps.zoom.min, max: caps.zoom.max };
+		}
+		return null;
+	}
+
+	async setZoom(level) {
+		const z = Math.max(1, Math.min(4, Number(level) || 1));
+		// 1. Try native hardware camera zoom (actually zooms pixels sent into MindAR tracker!)
+		const range = this.getZoomRange();
+		if (range && this.videoTrack) {
+			const clamped = Math.max(range.min, Math.min(range.max, z));
+			try {
+				await this.videoTrack.applyConstraints({ advanced: [{ zoom: clamped }] });
+				this.container.style.transform = '';
+				return true;
+			} catch {
+				// fall through to digital stage zoom
+			}
+		}
+		// 2. Universal fallback (works on 100% of phones including iOS Safari): scales video + 3D canvas together
+		this.container.style.transformOrigin = 'center center';
+		this.container.style.transform = z > 1 ? `scale(${z})` : '';
+		return true;
+	}
+
 	updateParams(params) {
 		this.assembly?.applyParams(params);
 	}
@@ -541,7 +569,7 @@ export class LiveARController {
 			maxTrack: 2,
 			filterMinCF: 0.004,
 			filterBeta: 0.04,
-			warmupTolerance: 3,
+			warmupTolerance: 2,
 			missTolerance: 10,
 			uiLoading: 'no',
 			uiScanning: 'no',
@@ -579,8 +607,8 @@ export class LiveARController {
 						...constraints,
 						video: {
 							...constraints.video,
-							width: { ideal: 1920, min: 1280 },
-							height: { ideal: 1080, min: 720 }
+							width: { ideal: 1280 },
+							height: { ideal: 720 }
 						}
 					};
 					return origGUM(hdConstraints).catch(() => origGUM(constraints));
@@ -599,7 +627,8 @@ export class LiveARController {
 		}
 
 		// Attach live camera VideoTexture for real-time foreground occlusion masking
-		const videoEl = this.mindarThree.video;
+		const videoEl = this.mindarThree.video || this.container.querySelector('video');
+		this.videoTrack = videoEl?.srcObject?.getVideoTracks?.()[0] ?? null;
 		let cameraTex = null;
 		if (videoEl) {
 			cameraTex = new THREE.VideoTexture(videoEl);
@@ -715,6 +744,34 @@ export class LiveARController {
 			}
 			renderer.render(scene, camera);
 		});
+	}
+
+	getZoomRange() {
+		const caps = this.videoTrack?.getCapabilities?.();
+		if (caps && typeof caps.zoom === 'object' && caps.zoom.max > caps.zoom.min) {
+			return { min: caps.zoom.min, max: caps.zoom.max };
+		}
+		return null;
+	}
+
+	async setZoom(level) {
+		const z = Math.max(1, Math.min(4, Number(level) || 1));
+		// 1. Try native hardware camera zoom (actually zooms pixels sent into MindAR tracker!)
+		const range = this.getZoomRange();
+		if (range && this.videoTrack) {
+			const clamped = Math.max(range.min, Math.min(range.max, z));
+			try {
+				await this.videoTrack.applyConstraints({ advanced: [{ zoom: clamped }] });
+				this.container.style.transform = '';
+				return true;
+			} catch {
+				// fall through to digital stage zoom
+			}
+		}
+		// 2. Universal fallback (works on 100% of phones including iOS Safari): scales video + 3D canvas together
+		this.container.style.transformOrigin = 'center center';
+		this.container.style.transform = z > 1 ? `scale(${z})` : '';
+		return true;
 	}
 
 	updateParams(params) {
