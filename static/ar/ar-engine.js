@@ -97,7 +97,7 @@ const gltfLoader = new GLTFLoader();
 gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 const modelCache = new Map();
 
-export async function loadReliefModel(url, onProgress) {
+export async function loadReliefModel(url, onProgress, maxAnisotropy = 8) {
 	if (modelCache.has(url)) {
 		return modelCache.get(url).clone(true);
 	}
@@ -112,11 +112,19 @@ export async function loadReliefModel(url, onProgress) {
 			obj.castShadow = true;
 			obj.receiveShadow = true;
 			if (obj.material) {
-				// Enforce crisp matte mural paint finish & proper depth buffering
+				// Enforce crisp matte mural paint finish, max anisotropic filtering & proper depth buffering
 				obj.material.metalness = 0.0;
 				obj.material.roughness = 0.88;
 				obj.material.depthTest = true;
 				obj.material.depthWrite = true;
+				if (obj.material.map) {
+					obj.material.map.anisotropy = maxAnisotropy;
+					obj.material.map.needsUpdate = true;
+				}
+				if (obj.material.normalMap) {
+					obj.material.normalMap.anisotropy = maxAnisotropy;
+					obj.material.normalMap.needsUpdate = true;
+				}
 				obj.material.needsUpdate = true;
 			}
 		}
@@ -368,7 +376,7 @@ export class ParallaxPreviewController {
 
 		this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
 		this.renderer.setSize(w, h);
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 		this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -396,10 +404,15 @@ export class ParallaxPreviewController {
 		wallMesh.receiveShadow = true;
 		this.scene.add(wallMesh);
 
-		this.onStatus?.('Loading optimized 3D bas-relief (1.19 MB)...');
-		const reliefGroup = await loadReliefModel(this.muralCfg.model.url, (p) => {
-			this.onStatus?.(`Loading 3D relief ${Math.round(p * 100)}%...`);
-		});
+		this.onStatus?.('Loading HD 3D bas-relief...');
+		const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+		const reliefGroup = await loadReliefModel(
+			this.muralCfg.model.url,
+			(p) => {
+				this.onStatus?.(`Loading 3D relief ${Math.round(p * 100)}%...`);
+			},
+			maxAniso
+		);
 		if (this.disposed) return;
 
 		this.assembly = buildReliefAssembly(this.muralCfg, reliefGroup);
@@ -541,21 +554,45 @@ export class LiveARController {
 		renderer.outputColorSpace = THREE.SRGBColorSpace;
 		renderer.toneMapping = THREE.ACESFilmicToneMapping;
 		renderer.toneMappingExposure = 1.05;
-		renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+		renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
 
 		addOutdoorLights(scene);
 
-		this.onStatus?.('Loading optimized 3D bas-relief...');
+		this.onStatus?.('Loading HD 3D bas-relief...');
+		const maxAniso = renderer.capabilities.getMaxAnisotropy();
 		const texLoader = new THREE.TextureLoader();
 		const [reliefGroup, refTex] = await Promise.all([
-			loadReliefModel(this.muralCfg.model.url),
+			loadReliefModel(this.muralCfg.model.url, null, maxAniso),
 			texLoader.loadAsync(this.muralCfg.referenceImage.url)
 		]);
 		if (this.disposed) return;
 		refTex.colorSpace = THREE.SRGBColorSpace;
 
-		this.onStatus?.('Starting rear camera...');
-		await this.mindarThree.start();
+		this.onStatus?.('Starting 1080p rear camera...');
+		// Upgrade MindAR's default 640x480 camera request to crisp 1920x1080 HD video
+		const md = navigator.mediaDevices;
+		const origGUM = md?.getUserMedia?.bind(md);
+		if (origGUM) {
+			md.getUserMedia = (constraints) => {
+				if (constraints && typeof constraints.video === 'object') {
+					const hdConstraints = {
+						...constraints,
+						video: {
+							...constraints.video,
+							width: { ideal: 1920, min: 1280 },
+							height: { ideal: 1080, min: 720 }
+						}
+					};
+					return origGUM(hdConstraints).catch(() => origGUM(constraints));
+				}
+				return origGUM(constraints);
+			};
+		}
+		try {
+			await this.mindarThree.start();
+		} finally {
+			if (origGUM) md.getUserMedia = origGUM;
+		}
 		if (this.disposed) {
 			this.mindarThree.stop();
 			return;
