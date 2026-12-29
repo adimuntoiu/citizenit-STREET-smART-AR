@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Citizenit AR — .mind Target Compiler</title>
+	<style>
+		body { font-family: system-ui, sans-serif; background: #0a0a0c; color: #f8fafc; max-width: 700px; margin: 40px auto; padding: 0 20px; line-height: 1.5; }
+		h1 { font-size: 22px; color: #97d700; }
+		.card { background: #141418; border: 1px solid #27272f; border-radius: 14px; padding: 20px; margin: 16px 0; }
+		button { background: #97d700; color: #0a0a0a; border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 700; cursor: pointer; margin: 4px 6px 4px 0; }
+		button:disabled { opacity: 0.45; cursor: not-allowed; }
+		#log { font-family: monospace; font-size: 13px; color: #cbd5e1; white-space: pre-wrap; margin-top: 12px; }
+		img { max-height: 220px; border-radius: 8px; margin-top: 10px; border: 1px solid #27272f; }
+	</style>
+</head>
+<body>
+	<h1>Citizenit STREET smART — High-Accuracy .mind Compiler</h1>
+	<p>Compiles a single clean, full-mural <code>.mind</code> target for maximum stability and fast 60 FPS WebAR tracking. Save downloaded files into <code>ar/targets/&lt;mural&gt;.mind</code>.</p>
+
+	<div class="card">
+		<button id="btn-debza">Compile DEBZA (debza.mind)</button>
+		<button id="btn-bogdan">Compile Bogdan Scutaru (bogdan_scutaru.mind)</button>
+		<button id="btn-cactus">Compile Brothers of Light (cactus.mind)</button>
+		<button id="btn-apolo">Compile Daphne &amp; Apollo (apolo.mind)</button>
+		<button id="btn-edi">Compile Edi &amp; Alex Buhai (edibuhai.mind)</button>
+		<input type="file" id="file-input" accept="image/*" style="margin-top:12px; display:block;" />
+		<div id="log">Ready.</div>
+		<img id="preview" style="display:none;" />
+	</div>
+
+	<script type="module">
+		import { Compiler } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js';
+
+		const logEl = document.getElementById('log');
+		const preview = document.getElementById('preview');
+		const btnDebza = document.getElementById('btn-debza');
+		const btnBogdan = document.getElementById('btn-bogdan');
+		const btnCactus = document.getElementById('btn-cactus');
+		const btnApolo = document.getElementById('btn-apolo');
+		const btnEdi = document.getElementById('btn-edi');
+		const fileInput = document.getElementById('file-input');
+
+		async function compileSingle(imgEl, outFilename) {
+			btnDebza.disabled = btnBogdan.disabled = btnCactus.disabled = btnApolo.disabled = btnEdi.disabled = true;
+			preview.src = imgEl.src;
+			preview.style.display = 'block';
+			logEl.textContent = `Compiling ${outFilename}... 0%`;
+			try {
+				const compiler = new Compiler();
+				await compiler.compileImageTargets([imgEl], (progress) => {
+					logEl.textContent = `Compiling ${outFilename}... ${progress.toFixed(1)}%`;
+				});
+				const exported = await compiler.exportData();
+				const blob = new Blob([exported], { type: 'application/octet-stream' });
+				const a = document.createElement('a');
+				a.href = URL.createObjectURL(blob);
+				a.download = outFilename;
+				a.click();
+				logEl.textContent = `Done! Downloaded ${outFilename} (${(blob.size / 1024).toFixed(1)} KB).\nSave it to: c:\\Users\\haram\\Desktop\\Poze-Murale\\ar\\targets\\${outFilename}`;
+			} catch (err) {
+				logEl.textContent = 'Error: ' + err.message;
+			} finally {
+				btnDebza.disabled = btnBogdan.disabled = btnCactus.disabled = btnApolo.disabled = btnEdi.disabled = false;
+			}
+		}
+
+		function loadAndCompile(src, outName) {
+			const img = new Image();
+			img.crossOrigin = 'anonymous';
+			img.onload = () => compileSingle(img, outName);
+			img.onerror = () => (logEl.textContent = `Could not load ${src}`);
+			img.src = src;
+		}
+
+		btnDebza.onclick = () => loadAndCompile('./targets/debza_ref.png', 'debza.mind');
+		btnBogdan.onclick = () => loadAndCompile('./targets/bogdan_scutaru_ref.png', 'bogdan_scutaru.mind');
+		btnCactus.onclick = () => loadAndCompile('./targets/cactus_ref.jpg', 'cactus.mind');
+		btnApolo.onclick = () => loadAndCompile('./targets/apolo_ref.png', 'apolo.mind');
+		btnEdi.onclick = () => loadAndCompile('./targets/edibuhai_ref.jpg', 'edibuhai.mind');
+		fileInput.onchange = (e) => {
+			const f = e.target.files?.[0];
+			if (!f) return;
+			const stem = f.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+			loadAndCompile(URL.createObjectURL(f), `${stem}.mind`);
+		};
+	</script>
+</body>
+</html>
