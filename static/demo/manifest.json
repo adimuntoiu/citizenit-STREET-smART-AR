@@ -197,10 +197,10 @@
         "mode": "overlay",
         "scale": 1,
         "fitDimension": "width",
-        "fitFraction": 0.83,
+        "fitFraction": 0.88,
         "offset": [
-          -0.041,
-          0.032,
+          -0.005,
+          0.025,
           0
         ],
         "rotation": [
@@ -216,55 +216,7 @@
         ],
         "pivot": "front",
         "depthScale": 1
-      },
-      "landmarkAxisConvention": "blenderZUp",
-      "landmarks": [
-        {
-          "name": "left_finger",
-          "pixel": [219, 1197],
-          "model": [-0.949103, -0.061491, -0.134318]
-        },
-        {
-          "name": "right_finger",
-          "pixel": [1726, 1368],
-          "model": [0.949268, -0.063549, -0.251032]
-        },
-        {
-          "name": "finger_left",
-          "pixel": [710, 450],
-          "model": [-0.225978, -0.002409, 0.713568]
-        },
-        {
-          "name": "finger_middle",
-          "pixel": [928, 382],
-          "model": [0.087939, 0.002438, 0.765345]
-        },
-        {
-          "name": "finger_right",
-          "pixel": [1120, 489],
-          "model": [0.371853, -0.003051, 0.632002]
-        },
-        {
-          "name": "head_top",
-          "pixel": [837, 646],
-          "model": [-0.050439, 0.021616, 0.485373]
-        },
-        {
-          "name": "foot",
-          "pixel": [575, 1813],
-          "model": [-0.261532, -0.240818, -0.764302]
-        },
-        {
-          "name": "book_bottom_right",
-          "pixel": [1353, 1836],
-          "model": [0.718815, 0.240387, -0.690634]
-        },
-        {
-          "name": "book_bottom_left",
-          "pixel": [1520, 1773],
-          "model": [0.718329, -0.033866, -0.691794]
-        }
-      ]
+      }
     },
     {
       "id": "apolo",
@@ -331,10 +283,10 @@
         "mode": "overlay",
         "scale": 1,
         "fitDimension": "width",
-        "fitFraction": 1,
+        "fitFraction": 1.06,
         "offset": [
-          0,
-          0,
+          0.04,
+          0.02,
           0
         ],
         "rotation": [
@@ -549,10 +501,10 @@
         "mode": "overlay",
         "scale": 1,
         "fitDimension": "width",
-        "fitFraction": 1,
+        "fitFraction": 1.12,
         "offset": [
-          0,
-          0,
+          -0.02,
+          0.31,
           0
         ],
         "rotation": [
@@ -594,10 +546,10 @@
         "mode": "overlay",
         "scale": 1,
         "fitDimension": "width",
-        "fitFraction": 1,
+        "fitFraction": 0.37,
         "offset": [
-          0,
-          0,
+          -0.005,
+          0.005,
           0
         ],
         "rotation": [
