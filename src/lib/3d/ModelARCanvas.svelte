@@ -420,6 +420,14 @@
 		root.add(hologram.group);
 		const canvasGuide = createCanvasFrameGuide();
 		root.add(canvasGuide);
+		const shadowPlane = new THREE.Mesh(
+			new THREE.PlaneGeometry(1.25, 1.25),
+			new THREE.ShadowMaterial({ opacity: 0.38, depthWrite: false })
+		);
+		shadowPlane.position.set(0, 0, -0.004);
+		shadowPlane.receiveShadow = true;
+		shadowPlane.name = 'wall_shadow_catcher';
+		root.add(shadowPlane);
 		scene?.add(root);
 
 		return {
@@ -538,6 +546,19 @@
 			inst.previousMesh = inst.currentMesh;
 		}
 		inst.currentMesh = mesh;
+		const maxAniso = renderer?.capabilities.getMaxAnisotropy() ?? 8;
+		mesh.traverse((child) => {
+			if (child instanceof THREE.Mesh && !child.userData.isCalibrationGuide) {
+				child.castShadow = true;
+				child.receiveShadow = true;
+				const mats = Array.isArray(child.material) ? child.material : [child.material];
+				for (const m of mats) {
+					if (m && 'map' in m && m.map) {
+						m.map.anisotropy = maxAniso;
+					}
+				}
+			}
+		});
 		inst.loadedSignature = signature;
 		inst.lastAlignKey = null;
 		inst.lastLandmarkDiag = null;
@@ -879,17 +900,26 @@
 			powerPreference: 'high-performance'
 		});
 		renderer.setSize(width, height);
-		renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+		renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
+		renderer.shadowMap.enabled = true;
+		renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+		renderer.outputColorSpace = THREE.SRGBColorSpace;
+		renderer.toneMapping = THREE.ACESFilmicToneMapping;
+		renderer.toneMappingExposure = 1.05;
 
-		const ambient = new THREE.AmbientLight(0xffffff, 1.5);
-		scene.add(ambient);
+		const hemi = new THREE.HemisphereLight(0xf8fafc, 0xa8a29e, 1.5);
+		scene.add(hemi);
 
-		const dirLight = new THREE.DirectionalLight(0xffffff, 2.3);
-		dirLight.position.set(2, 5, 4);
+		const dirLight = new THREE.DirectionalLight(0xfffcf5, 1.65);
+		dirLight.position.set(1.5, 3.0, 3.5);
+		dirLight.castShadow = true;
+		dirLight.shadow.mapSize.set(1024, 1024);
+		dirLight.shadow.bias = -0.0008;
+		dirLight.shadow.normalBias = 0.008;
 		scene.add(dirLight);
 
-		const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
-		fillLight.position.set(-3, -2, 2);
+		const fillLight = new THREE.DirectionalLight(0xffffff, 0.4);
+		fillLight.position.set(-2, -1, 2);
 		scene.add(fillLight);
 
 		updateInstances();
