@@ -18,13 +18,7 @@
         "width": 765,
         "height": 1329
       },
-      "targetMindUrl": "./targets/debza.mind",
-      "zones": [
-        { "name": "FULL", "y0": 0.0, "y1": 1.0 },
-        { "name": "TOP", "y0": 0.0, "y1": 0.58 },
-        { "name": "MIDDLE", "y0": 0.21, "y1": 0.79 },
-        { "name": "BOTTOM", "y0": 0.42, "y1": 1.0 }
-      ],
+      "targetMindUrl": "./targets/debza.mind?v=2",
       "model": {
         "url": "./models/debza.glb?v=2",
         "depthScale": 1.0,

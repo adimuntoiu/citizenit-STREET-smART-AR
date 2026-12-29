@@ -80,6 +80,18 @@
 			padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: all 180ms;
 		}
 		.mode-btn.active { background: var(--lime); color: #0a0a0a; }
+		.zoom-bar {
+			display: none; gap: 4px; padding: 3px; border-radius: 999px;
+			background: var(--glass); border: 1px solid var(--border);
+			backdrop-filter: blur(12px); pointer-events: auto;
+		}
+		.zoom-bar.visible { display: inline-flex; }
+		.zoom-btn {
+			border: 0; background: transparent; color: rgba(255,255,255,0.78);
+			font-size: 11px; font-weight: 700; padding: 5px 11px;
+			border-radius: 999px; cursor: pointer; transition: all 150ms;
+		}
+		.zoom-btn.active { background: #fff; color: #0a0a0a; }
 		.hint-pill {
 			font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
 			color: rgba(255,255,255,0.86); text-shadow: 0 1px 6px rgba(0,0,0,0.8);
@@ -111,6 +123,11 @@
 
 	<footer class="hud-bottom">
 		<div class="error-banner" id="error-banner"></div>
+		<div class="zoom-bar" id="zoom-bar" aria-label="Camera zoom">
+			<button class="zoom-btn active" data-zoom="1">1&times;</button>
+			<button class="zoom-btn" data-zoom="2">2&times;</button>
+			<button class="zoom-btn" data-zoom="3">3&times;</button>
+		</div>
 		<div class="mode-switch">
 			<button class="mode-btn active" id="btn-mode-preview">3D Parallax Preview</button>
 			<button class="mode-btn" id="btn-mode-ar">Live AR Camera</button>
@@ -119,7 +136,7 @@
 	</footer>
 
 	<script type="module">
-		import { ParallaxPreviewController, LiveARController } from './ar-engine.js';
+		import { ParallaxPreviewController, LiveARController } from './ar-engine.js?v=3';
 
 		const stage = document.getElementById('stage');
 		const hintText = document.getElementById('hint-text');
@@ -127,6 +144,8 @@
 		const muralSelect = document.getElementById('mural-select');
 		const btnPreview = document.getElementById('btn-mode-preview');
 		const btnAR = document.getElementById('btn-mode-ar');
+		const zoomBar = document.getElementById('zoom-bar');
+		const zoomBtns = Array.from(zoomBar.querySelectorAll('.zoom-btn'));
 
 		const manifest = await fetch('./manifest.json').then((r) => r.json());
 		const urlParams = new URLSearchParams(location.search);
@@ -164,6 +183,7 @@
 
 			btnPreview.classList.toggle('active', mode === 'preview');
 			btnAR.classList.toggle('active', mode === 'ar');
+			zoomBar.classList.remove('visible');
 
 			if (mode === 'preview') {
 				hintText.textContent = 'DRAG OR SCROLL TO EXPLORE 3D PERSPECTIVE';
@@ -193,6 +213,11 @@
 				);
 				try {
 					await controller.start();
+					zoomBar.classList.add('visible');
+					zoomBtns.forEach((b) => {
+						b.style.display = '';
+						b.classList.toggle('active', Number(b.dataset.zoom) === 1);
+					});
 				} catch (err) {
 					showError(err.message);
 					hintText.textContent = 'AR CAMERA UNAVAILABLE';
@@ -202,6 +227,15 @@
 
 		btnPreview.onclick = () => switchMode('preview');
 		btnAR.onclick = () => switchMode('ar');
+		zoomBtns.forEach((b) => {
+			b.onclick = async () => {
+				const z = Number(b.dataset.zoom);
+				const ok = await controller?.setZoom?.(z);
+				if (ok) {
+					zoomBtns.forEach((x) => x.classList.toggle('active', x === b));
+				}
+			};
+		});
 
 		switchMode(urlParams.get('mode') === 'ar' ? 'ar' : 'preview');
 	</script>
