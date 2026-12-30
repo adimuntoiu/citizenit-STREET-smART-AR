@@ -133,6 +133,12 @@
 			display: grid; place-items: center; margin-top: 1px;
 		}
 		.tut-step strong { color: #fff; }
+		.tut-beta {
+			margin: 0 0 16px; padding: 11px 13px; border-radius: 12px;
+			background: rgba(151, 215, 0, 0.1); border: 1px solid rgba(151, 215, 0, 0.35);
+			font-size: 12px; line-height: 1.45; color: rgba(255,255,255,0.86);
+		}
+		.tut-beta strong { color: var(--lime); display: block; margin-bottom: 3px; }
 		.tut-cta {
 			width: 100%; border: 0; border-radius: 12px; padding: 12px 16px;
 			background: var(--lime); color: #0a0a0a; font-size: 14px; font-weight: 700;
@@ -159,7 +165,7 @@
 	<!-- Tutorial modal în limba română -->
 	<div class="tut-overlay" id="tut-overlay" role="dialog" aria-modal="true" aria-labelledby="tut-title">
 		<div class="tut-card">
-			<span class="tut-badge">STREET smART ARAD &bull; GHID RAPID</span>
+			<span class="tut-badge">STREET smART ARAD &bull; VERSIUNE BETA</span>
 			<h2 class="tut-title" id="tut-title">Cum funcționează Turul AR 3D</h2>
 			<p class="tut-sub">Descoperă detaliile muralelor din Arad ieșind în relief 3D direct din perete, pe telefonul tău.</p>
 			<ol class="tut-steps">
@@ -180,6 +186,10 @@
 					<div><strong>Mișcă telefonul:</strong> După recunoaștere, fă câțiva pași stânga–dreapta pentru a explora adâncimea și perspectiva 3D.</div>
 				</li>
 			</ol>
+			<div class="tut-beta">
+				<strong>Versiune BETA &mdash; Așteptăm feedback-ul tău!</strong>
+				Aceasta este o versiune de test aflată în dezvoltare. Spune-ne ce a mers, ce poate fi îmbunătățit și dă-ne exemple despre cum ți-ar plăcea să interacționezi cu muralele (animații, efecte sonore, povești audio, mini-jocuri AR, filtre etc.).
+			</div>
 			<button class="tut-cta" id="btn-tut-close">Începe experiența AR &rarr;</button>
 		</div>
 	</div>
