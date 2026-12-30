@@ -42,6 +42,16 @@
 	let showSavedToast = $state(false);
 	let savedToastTitle = $state('');
 	let savedToastTimer: ReturnType<typeof setTimeout> | null = null;
+	let showTutorial = $state(false);
+
+	function dismissTutorial() {
+		showTutorial = false;
+		try {
+			localStorage.setItem('citizenit_main_tutorial_seen_v1', '1');
+		} catch {
+			// ignore storage error
+		}
+	}
 
 	let manifest = $state<ArtManifest | null>(null);
 	let manifestError = $state<string | null>(null);
@@ -454,6 +464,13 @@
 	}
 
 	onMount(async () => {
+		try {
+			if (!localStorage.getItem('citizenit_main_tutorial_seen_v1')) {
+				showTutorial = true;
+			}
+		} catch {
+			showTutorial = true;
+		}
 		void collectionStore.init();
 		try {
 			const repo = new StaticManifestRepository('/demo/manifest.json');
@@ -1401,5 +1418,61 @@
 			onClose={() => (selectedPainting = null)}
 			{onModelUploaded}
 		/>
+	{/if}
+
+	<!-- Help trigger button (re-open Romanian tutorial anytime) -->
+	<button
+		type="button"
+		onclick={() => (showTutorial = true)}
+		aria-label="Cum funcționează"
+		title="Cum funcționează"
+		class="fixed right-4 bottom-24 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-zinc-950/80 text-sm font-bold text-white shadow-lg backdrop-blur-md transition hover:border-lime-400 hover:text-lime-400"
+	>
+		?
+	</button>
+
+	<!-- Tutorial modal în limba română (first visit) -->
+	{#if showTutorial}
+		<div
+			class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-5 backdrop-blur-md"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Ghid rapid de utilizare"
+		>
+			<div class="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-white/15 bg-zinc-950 p-6 text-white shadow-2xl">
+				<span class="inline-block rounded-full bg-[#97d700] px-3 py-1 text-[10px] font-bold tracking-widest text-black uppercase">
+					STREET smART ARAD &bull; GHID RAPID
+				</span>
+				<h2 class="mt-3 text-xl font-bold leading-snug">Cum folosești experiența AR 3D</h2>
+				<p class="mt-1.5 text-xs leading-relaxed text-zinc-300">
+					Descoperă muralele din Arad în realitate augmentată direct de pe telefon.
+				</p>
+				<ol class="mt-4 space-y-3 text-xs leading-relaxed text-zinc-200">
+					<li class="flex items-start gap-3">
+						<span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#97d700]/60 bg-[#97d700]/15 font-bold text-[#97d700]">1</span>
+						<span><strong class="text-white">Permite accesul la cameră:</strong> Apasă butonul de pornire a camerei și acceptă permisiunea browserului.</span>
+					</li>
+					<li class="flex items-start gap-3">
+						<span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#97d700]/60 bg-[#97d700]/15 font-bold text-[#97d700]">2</span>
+						<span><strong class="text-white">Îndreaptă telefonul spre mural:</strong> Stai cu fața spre perete și încadrează lucrarea în ecran.</span>
+					</li>
+					<li class="flex items-start gap-3">
+						<span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#97d700]/60 bg-[#97d700]/15 font-bold text-[#97d700]">3</span>
+						<span><strong class="text-white">Mișcă-te stânga–dreapta:</strong> După recunoaștere, elementele 3D ies în relief și își schimbă perspectiva pe măsură ce te deplasezi.</span>
+					</li>
+					<li class="flex items-start gap-3">
+						<span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#97d700]/60 bg-[#97d700]/15 font-bold text-[#97d700]">4</span>
+						<span><strong class="text-white">Salvează și explorează:</strong> Muralele scanate se salvează automat în colecția ta. Poți redeschide acest ghid oricând din butonul <strong>?</strong>.</span>
+					</li>
+				</ol>
+				<button
+					type="button"
+					onclick={dismissTutorial}
+					class="mt-5 w-full rounded-xl bg-[#97d700] py-3 text-sm font-bold text-black transition active:scale-95"
+				>
+					Am înțeles, începe &rarr;
+				</button>
+			</div>
+		</div>
 	{/if}
 </main>
