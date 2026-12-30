@@ -1441,7 +1441,7 @@
 		>
 			<div class="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-white/15 bg-zinc-950 p-6 text-white shadow-2xl">
 				<span class="inline-block rounded-full bg-[#97d700] px-3 py-1 text-[10px] font-bold tracking-widest text-black uppercase">
-					STREET smART ARAD &bull; GHID RAPID
+					STREET smART ARAD &bull; VERSIUNE BETA
 				</span>
 				<h2 class="mt-3 text-xl font-bold leading-snug">Cum folosești experiența AR 3D</h2>
 				<p class="mt-1.5 text-xs leading-relaxed text-zinc-300">
@@ -1465,10 +1465,14 @@
 						<span><strong class="text-white">Salvează și explorează:</strong> Muralele scanate se salvează automat în colecția ta. Poți redeschide acest ghid oricând din butonul <strong>?</strong>.</span>
 					</li>
 				</ol>
+				<div class="mt-4 rounded-xl border border-[#97d700]/35 bg-[#97d700]/10 p-3 text-xs leading-relaxed text-zinc-200">
+					<strong class="mb-1 block text-[#97d700]">Versiune BETA &mdash; Așteptăm feedback-ul tău!</strong>
+					Aceasta este o versiune de test aflată în dezvoltare. Spune-ne ce a mers, ce poate fi îmbunătățit și dă-ne exemple despre cum ți-ar plăcea să interacționezi cu muralele (animații, efecte sonore, povești audio, mini-jocuri AR, filtre etc.).
+				</div>
 				<button
 					type="button"
 					onclick={dismissTutorial}
-					class="mt-5 w-full rounded-xl bg-[#97d700] py-3 text-sm font-bold text-black transition active:scale-95"
+					class="mt-4 w-full rounded-xl bg-[#97d700] py-3 text-sm font-bold text-black transition active:scale-95"
 				>
 					Am înțeles, începe &rarr;
 				</button>
