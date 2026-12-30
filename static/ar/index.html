@@ -103,6 +103,41 @@
 			display: none;
 		}
 		.error-banner a { color: #fef08a; font-weight: 700; }
+
+		/* Romanian Onboarding Tutorial Modal */
+		.tut-overlay {
+			position: fixed; inset: 0; z-index: 60;
+			background: rgba(6, 6, 10, 0.82); backdrop-filter: blur(14px);
+			display: none; align-items: center; justify-content: center; padding: 20px;
+		}
+		.tut-overlay.open { display: flex; }
+		.tut-card {
+			width: 100%; max-width: 400px; max-height: 90dvh; overflow-y: auto;
+			background: #121217; border: 1px solid rgba(255,255,255,0.16);
+			border-radius: 20px; padding: 22px 20px 18px;
+			box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+		}
+		.tut-badge {
+			display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
+			text-transform: uppercase; color: #0a0a0a; background: var(--lime);
+			padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+		}
+		.tut-title { margin: 0 0 6px; font-size: 20px; font-weight: 700; line-height: 1.2; }
+		.tut-sub { margin: 0 0 16px; font-size: 13px; color: rgba(255,255,255,0.72); line-height: 1.45; }
+		.tut-steps { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 11px; }
+		.tut-step { display: flex; gap: 12px; align-items: flex-start; font-size: 13px; line-height: 1.42; color: rgba(255,255,255,0.88); }
+		.tut-num {
+			width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+			background: rgba(151,215,0,0.16); border: 1px solid rgba(151,215,0,0.55);
+			color: var(--lime); font-weight: 700; font-size: 12px;
+			display: grid; place-items: center; margin-top: 1px;
+		}
+		.tut-step strong { color: #fff; }
+		.tut-cta {
+			width: 100%; border: 0; border-radius: 12px; padding: 12px 16px;
+			background: var(--lime); color: #0a0a0a; font-size: 14px; font-weight: 700;
+			letter-spacing: 0.03em; cursor: pointer;
+		}
 	</style>
 </head>
 <body>
@@ -115,24 +150,52 @@
 			</svg>
 		</a>
 		<div class="title-block">
-			<div class="title-eyebrow">CITIZENIT ARAD &bull; 3D MURAL TOUR</div>
-			<select id="mural-select" class="mural-select" aria-label="Select mural"></select>
+			<div class="title-eyebrow">CITIZENIT ARAD &bull; TUR MURAL 3D</div>
+			<select id="mural-select" class="mural-select" aria-label="Selectează muralul"></select>
 		</div>
-		<div class="spacer"></div>
+		<button class="icon-btn" id="btn-help" title="Cum funcționează" aria-label="Cum funcționează" style="pointer-events:auto; font-weight:700; font-size:15px;">?</button>
 	</header>
+
+	<!-- Tutorial modal în limba română -->
+	<div class="tut-overlay" id="tut-overlay" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+		<div class="tut-card">
+			<span class="tut-badge">STREET smART ARAD &bull; GHID RAPID</span>
+			<h2 class="tut-title" id="tut-title">Cum funcționează Turul AR 3D</h2>
+			<p class="tut-sub">Descoperă detaliile muralelor din Arad ieșind în relief 3D direct din perete, pe telefonul tău.</p>
+			<ol class="tut-steps">
+				<li class="tut-step">
+					<span class="tut-num">1</span>
+					<div><strong>Alege muralul:</strong> Selectează din meniul de sus lucrarea aflată în fața ta (DEBZA, Bogdan Scutaru, Brothers of Light, Apollo, Edi &amp; Alex Buhai).</div>
+				</li>
+				<li class="tut-step">
+					<span class="tut-num">2</span>
+					<div><strong>Pornește camera AR:</strong> Apasă <strong>Cameră AR Live</strong> și permite accesul la cameră. <em>(Poți testa și acasă în modul Previzualizare 3D.)</em></div>
+				</li>
+				<li class="tut-step">
+					<span class="tut-num">3</span>
+					<div><strong>Încadrează peretele:</strong> Stai cu fața spre mural și încadrează lucrarea în ecran. Dacă ești mai departe, folosește zoom-ul <strong>1&times; / 2&times; / 3&times;</strong>.</div>
+				</li>
+				<li class="tut-step">
+					<span class="tut-num">4</span>
+					<div><strong>Mișcă telefonul:</strong> După recunoaștere, fă câțiva pași stânga–dreapta pentru a explora adâncimea și perspectiva 3D.</div>
+				</li>
+			</ol>
+			<button class="tut-cta" id="btn-tut-close">Începe experiența AR &rarr;</button>
+		</div>
+	</div>
 
 	<footer class="hud-bottom">
 		<div class="error-banner" id="error-banner"></div>
-		<div class="zoom-bar" id="zoom-bar" aria-label="Camera zoom">
+		<div class="zoom-bar" id="zoom-bar" aria-label="Zoom cameră">
 			<button class="zoom-btn active" data-zoom="1">1&times;</button>
 			<button class="zoom-btn" data-zoom="2">2&times;</button>
 			<button class="zoom-btn" data-zoom="3">3&times;</button>
 		</div>
 		<div class="mode-switch">
-			<button class="mode-btn active" id="btn-mode-preview">3D Parallax Preview</button>
-			<button class="mode-btn" id="btn-mode-ar">Live AR Camera</button>
+			<button class="mode-btn active" id="btn-mode-preview">Previzualizare 3D</button>
+			<button class="mode-btn" id="btn-mode-ar">Cameră AR Live</button>
 		</div>
-		<div class="hint-pill" id="hint-text">DRAG TO EXPLORE 3D PERSPECTIVE</div>
+		<div class="hint-pill" id="hint-text">TRAGE PENTRU A EXPLORA PERSPECTIVA 3D</div>
 	</footer>
 
 	<script type="module">
@@ -146,6 +209,24 @@
 		const btnAR = document.getElementById('btn-mode-ar');
 		const zoomBar = document.getElementById('zoom-bar');
 		const zoomBtns = Array.from(zoomBar.querySelectorAll('.zoom-btn'));
+		const tutOverlay = document.getElementById('tut-overlay');
+		const btnHelp = document.getElementById('btn-help');
+		const btnTutClose = document.getElementById('btn-tut-close');
+
+		const TUT_KEY = 'citizenit_ar_tutorial_seen_v1';
+		function openTutorial() { tutOverlay.classList.add('open'); }
+		function closeTutorial() {
+			tutOverlay.classList.remove('open');
+			try { localStorage.setItem(TUT_KEY, '1'); } catch {}
+		}
+		btnHelp.onclick = openTutorial;
+		btnTutClose.onclick = closeTutorial;
+		tutOverlay.addEventListener('click', (e) => { if (e.target === tutOverlay) closeTutorial(); });
+		try {
+			if (!localStorage.getItem(TUT_KEY)) openTutorial();
+		} catch {
+			openTutorial();
+		}
 
 		const manifest = await fetch('./manifest.json').then((r) => r.json());
 		const urlParams = new URLSearchParams(location.search);
@@ -186,10 +267,10 @@
 			zoomBar.classList.remove('visible');
 
 			if (mode === 'preview') {
-				hintText.textContent = 'DRAG OR SCROLL TO EXPLORE 3D PERSPECTIVE';
+				hintText.textContent = 'TRAGE SAU DERULEAZĂ PENTRU PERSPECTIVA 3D';
 				controller = new ParallaxPreviewController(stage, muralCfg, (st) => {
 					hintText.textContent =
-						st === 'TRACKING_PREVIEW' ? 'DRAG TO EXPLORE 3D PERSPECTIVE' : st.toUpperCase();
+						st === 'TRACKING_PREVIEW' ? 'TRAGE PENTRU A EXPLORA PERSPECTIVA 3D' : st.toUpperCase();
 				});
 				try {
 					await controller.start();
@@ -197,18 +278,18 @@
 					showError(err.message);
 				}
 			} else {
-				hintText.textContent = 'STARTING AR CAMERA...';
+				hintText.textContent = 'SE PORNEȘTE CAMERA AR...';
 				controller = new LiveARController(
 					stage,
 					muralCfg,
 					(st) => {
 						hintText.textContent =
-							st === 'SCANNING' ? `POINT CAMERA AT THE ${muralCfg.artist.toUpperCase()} MURAL` : st.toUpperCase();
+							st === 'SCANNING' ? `ÎNDREAPTĂ CAMERA SPRE MURALUL ${muralCfg.artist.toUpperCase()}` : st.toUpperCase();
 					},
 					(found) => {
 						hintText.textContent = found
-							? 'MOVE PHONE TO EXPLORE 3D PERSPECTIVE'
-							: `POINT CAMERA AT THE ${muralCfg.artist.toUpperCase()} MURAL`;
+							? 'MIȘCĂ TELEFONUL PENTRU EFECTUL 3D'
+							: `ÎNDREAPTĂ CAMERA SPRE MURALUL ${muralCfg.artist.toUpperCase()}`;
 					}
 				);
 				try {
